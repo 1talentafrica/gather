@@ -1,19 +1,26 @@
-import { db, type EventRow, type RegistrationRow } from "./db.js"
-import { isUniqueConstraintError } from "./sqlite.js"
+import type { Attendee, Event, EventInput } from "@shared/types"
 
-export interface EventWithSeats extends EventRow {
-  registered: number
-  seatsRemaining: number
-  isPast: boolean
-}
+import {
+  all,
+  first,
+  isUniqueViolation,
+  run,
+  type D1Database,
+} from "./d1"
 
-export interface EventInput {
+interface EventRow {
+  id: number
+  organizer_id: number
   title: string
   description: string
   date: string
   location: string
+  category: string
   capacity: number
+  created_at: string
 }
+
+type EventRowWithCount = EventRow & { registered: number }
 
 const selectWithCount = `
   SELECT e.*,
@@ -21,35 +28,7 @@ const selectWithCount = `
   FROM events e
 `
 
-const listAllQuery = db.prepare(`${selectWithCount} ORDER BY e.date ASC`)
-const listUpcomingQuery = db.prepare(`${selectWithCount} WHERE e.date >= ? ORDER BY e.date ASC`)
-const listByOrganizerQuery = db.prepare(
-  `${selectWithCount} WHERE e.organizer_id = ? ORDER BY e.date ASC`,
-)
-const getByIdQuery = db.prepare(`${selectWithCount} WHERE e.id = ?`)
-const getByOrganizerQuery = db.prepare(
-  `${selectWithCount} WHERE e.id = ? AND e.organizer_id = ?`,
-)
-const insertEventQuery = db.prepare(
-  "INSERT INTO events (organizer_id, title, description, date, location, capacity) VALUES (?, ?, ?, ?, ?, ?)",
-)
-const updateEventQuery = db.prepare(
-  "UPDATE events SET title = ?, description = ?, date = ?, location = ?, capacity = ? WHERE id = ? AND organizer_id = ?",
-)
-const deleteEventQuery = db.prepare(
-  "DELETE FROM events WHERE id = ? AND organizer_id = ?",
-)
-const insertRegistrationQuery = db.prepare(
-  "INSERT INTO registrations (event_id, name, email) VALUES (?, ?, ?)",
-)
-const getRegistrationQuery = db.prepare("SELECT * FROM registrations WHERE id = ?")
-const listAttendeesQuery = db.prepare(
-  "SELECT * FROM registrations WHERE event_id = ? ORDER BY created_at ASC",
-)
-
-type EventRowWithCount = EventRow & { registered: number }
-
-function toEvent(row: EventRowWithCount): EventWithSeats {
+function toEvent(row: EventRowWithCount): Event {
   return {
     ...row,
     seatsRemaining: Math.max(0, row.capacity - row.registered),
@@ -57,59 +36,99 @@ function toEvent(row: EventRowWithCount): EventWithSeats {
   }
 }
 
-export function listEvents(options: { includePast?: boolean } = {}): EventWithSeats[] {
+export async function listEvents(
+  db: D1Database,
+  options: { includePast?: boolean } = {},
+): Promise<Event[]> {
   const rows = options.includePast
-    ? (listAllQuery.all() as EventRowWithCount[])
-    : (listUpcomingQuery.all(new Date().toISOString()) as EventRowWithCount[])
+    ? await all<EventRowWithCount>(
+        db,
+        `${selectWithCount} ORDER BY e.date ASC`,
+      )
+    : await all<EventRowWithCount>(
+        db,
+        `${selectWithCount} WHERE e.date >= ? ORDER BY e.date ASC`,
+        new Date().toISOString(),
+      )
   return rows.map(toEvent)
 }
 
-export function listEventsForOrganizer(organizerId: number): EventWithSeats[] {
-  return (listByOrganizerQuery.all(organizerId) as EventRowWithCount[]).map(toEvent)
+export async function listEventsForOrganizer(
+  db: D1Database,
+  organizerId: number,
+): Promise<Event[]> {
+  const rows = await all<EventRowWithCount>(
+    db,
+    `${selectWithCount} WHERE e.organizer_id = ? ORDER BY e.date ASC`,
+    organizerId,
+  )
+  return rows.map(toEvent)
 }
 
-export function findEvent(id: number): EventWithSeats | null {
-  const row = getByIdQuery.get(id) as EventRowWithCount | undefined
+export async function findEvent(
+  db: D1Database,
+  id: number,
+): Promise<Event | null> {
+  const row = await first<EventRowWithCount>(
+    db,
+    `${selectWithCount} WHERE e.id = ?`,
+    id,
+  )
   return row ? toEvent(row) : null
 }
 
-export function findEventForOrganizer(
+export async function findEventForOrganizer(
+  db: D1Database,
   id: number,
   organizerId: number,
-): EventWithSeats | null {
-  const row = getByOrganizerQuery.get(id, organizerId) as
-    | EventRowWithCount
-    | undefined
+): Promise<Event | null> {
+  const row = await first<EventRowWithCount>(
+    db,
+    `${selectWithCount} WHERE e.id = ? AND e.organizer_id = ?`,
+    id,
+    organizerId,
+  )
   return row ? toEvent(row) : null
 }
 
-export function createEvent(
+export async function createEvent(
+  db: D1Database,
   input: EventInput,
   organizerId: number,
-): EventWithSeats {
-  const info = insertEventQuery.run(
+): Promise<Event> {
+  const result = await run(
+    db,
+    `INSERT INTO events
+       (organizer_id, title, description, date, location, category, capacity)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
     organizerId,
     input.title,
     input.description,
     input.date,
     input.location,
+    input.category,
     input.capacity,
   )
-  const event = findEvent(Number(info.lastInsertRowid))
+  const event = await findEvent(db, Number(result.meta.last_row_id))
   if (!event) throw new Error("Event was inserted but could not be read back.")
   return event
 }
 
 export type UpdateEventResult =
-  | { ok: true; event: EventWithSeats }
-  | { ok: false; reason: "not_found" | "capacity_below_registrations"; registered?: number }
+  | { ok: true; event: Event }
+  | {
+      ok: false
+      reason: "not_found" | "capacity_below_registrations"
+      registered?: number
+    }
 
-export function updateEvent(
+export async function updateEvent(
+  db: D1Database,
   id: number,
   organizerId: number,
   input: EventInput,
-): UpdateEventResult {
-  const existing = findEventForOrganizer(id, organizerId)
+): Promise<UpdateEventResult> {
+  const existing = await findEventForOrganizer(db, id, organizerId)
   if (!existing) return { ok: false, reason: "not_found" }
 
   if (input.capacity < existing.registered) {
@@ -120,60 +139,144 @@ export function updateEvent(
     }
   }
 
-  updateEventQuery.run(
+  await run(
+    db,
+    `UPDATE events
+        SET title = ?, description = ?, date = ?, location = ?, category = ?, capacity = ?
+      WHERE id = ? AND organizer_id = ?`,
     input.title,
     input.description,
     input.date,
     input.location,
+    input.category,
     input.capacity,
     id,
     organizerId,
   )
-  const event = findEventForOrganizer(id, organizerId)
+
+  const event = await findEventForOrganizer(db, id, organizerId)
   if (!event) throw new Error("Event was updated but could not be read back.")
   return { ok: true, event }
 }
 
-export function deleteEvent(id: number, organizerId: number): boolean {
-  return deleteEventQuery.run(id, organizerId).changes > 0
+export async function deleteEvent(
+  db: D1Database,
+  id: number,
+  organizerId: number,
+): Promise<boolean> {
+  const result = await run(
+    db,
+    "DELETE FROM events WHERE id = ? AND organizer_id = ?",
+    id,
+    organizerId,
+  )
+  return result.meta.changes > 0
 }
 
 export type RegisterResult =
-  | { ok: true; registration: RegistrationRow; seatsRemaining: number }
-  | { ok: false; reason: "not_found" | "event_past" | "full" | "duplicate" }
-
-const registerTransaction = db.transaction(
-  (eventId: number, name: string, email: string): RegisterResult => {
-    const event = findEvent(eventId)
-    if (!event) return { ok: false, reason: "not_found" }
-    if (event.isPast) return { ok: false, reason: "event_past" }
-    if (event.registered >= event.capacity) return { ok: false, reason: "full" }
-
-    try {
-      const info = insertRegistrationQuery.run(eventId, name, email)
-      const registration = getRegistrationQuery.get(info.lastInsertRowid) as RegistrationRow
-      return {
-        ok: true,
-        registration,
-        seatsRemaining: event.capacity - event.registered - 1,
-      }
-    } catch (error) {
-      if (isUniqueConstraintError(error)) {
-        return { ok: false, reason: "duplicate" }
-      }
-      throw error
+  | {
+      ok: true
+      registration: Attendee
+      seatsRemaining: number
+      alreadyRegistered: boolean
     }
-  },
-)
+  | { ok: false; reason: "not_found" | "event_past" | "full" }
 
-export function registerForEvent(
+async function existingRegistration(
+  db: D1Database,
+  eventId: number,
+  email: string,
+): Promise<RegisterResult> {
+  const registration = await first<Attendee>(
+    db,
+    "SELECT * FROM registrations WHERE event_id = ? AND email = ?",
+    eventId,
+    email,
+  )
+  if (!registration) {
+    throw new Error("Expected an existing registration but found none.")
+  }
+  const event = await findEvent(db, eventId)
+  if (!event) throw new Error("Event vanished while reading registration.")
+
+  return {
+    ok: true,
+    registration,
+    seatsRemaining: event.seatsRemaining,
+    alreadyRegistered: true,
+  }
+}
+
+/**
+ * One statement, so a seat can never be oversold: the insert only happens when
+ * the event is still in the future and the current count is below capacity.
+ */
+export async function registerForEvent(
+  db: D1Database,
   eventId: number,
   name: string,
   email: string,
-): RegisterResult {
-  return registerTransaction.immediate(eventId, name, email)
+): Promise<RegisterResult> {
+  try {
+    const result = await run(
+      db,
+      `INSERT INTO registrations (event_id, name, email)
+       SELECT ?, ?, ?
+        WHERE EXISTS (
+                SELECT 1 FROM events WHERE id = ? AND date >= ?
+              )
+          AND (
+                SELECT COUNT(*) FROM registrations WHERE event_id = ?
+              ) < (
+                SELECT capacity FROM events WHERE id = ?
+              )`,
+      eventId,
+      name,
+      email,
+      eventId,
+      new Date().toISOString(),
+      eventId,
+      eventId,
+    )
+
+    if (result.meta.changes > 0) {
+      const registration = await first<Attendee>(
+        db,
+        "SELECT * FROM registrations WHERE event_id = ? AND email = ?",
+        eventId,
+        email,
+      )
+      const event = await findEvent(db, eventId)
+      if (!registration || !event) {
+        throw new Error("Registration was inserted but could not be read back.")
+      }
+      return {
+        ok: true,
+        registration,
+        seatsRemaining: event.seatsRemaining,
+        alreadyRegistered: false,
+      }
+    }
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return existingRegistration(db, eventId, email)
+    }
+    throw error
+  }
+
+  const event = await findEvent(db, eventId)
+  if (!event) return { ok: false, reason: "not_found" }
+  if (event.isPast) return { ok: false, reason: "event_past" }
+  return { ok: false, reason: "full" }
 }
 
-export function listAttendees(eventId: number): RegistrationRow[] {
-  return listAttendeesQuery.all(eventId) as RegistrationRow[]
+export async function listAttendees(
+  db: D1Database,
+  eventId: number,
+): Promise<Attendee[]> {
+  return all<Attendee>(
+    db,
+    "SELECT * FROM registrations WHERE event_id = ? ORDER BY created_at ASC",
+    eventId,
+  )
 }

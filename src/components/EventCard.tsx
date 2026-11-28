@@ -13,6 +13,11 @@ function seatsVariant(event: Event) {
 }
 
 export function EventCard({ event }: { event: Event }) {
+  const fillPercent = Math.min(
+    100,
+    Math.round((event.registered / event.capacity) * 100),
+  )
+
   return (
     <Link
       to={`/events/${event.id}`}
@@ -20,9 +25,18 @@ export function EventCard({ event }: { event: Event }) {
     >
       <div className="flex items-start justify-between gap-3">
         <DateBlock date={event.date} />
-        <Badge variant={seatsVariant(event)}>
-          {seatsLabel(event.seatsRemaining)}
-        </Badge>
+        <div className="flex flex-col items-end gap-1.5">
+          {event.isPast ? (
+            <Badge variant="muted">Past event</Badge>
+          ) : (
+            <Badge variant={seatsVariant(event)}>
+              {seatsLabel(event.seatsRemaining)}
+            </Badge>
+          )}
+          <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+            {event.category}
+          </span>
+        </div>
       </div>
 
       <h2 className="mt-4 text-[15px] font-semibold tracking-tight">
@@ -33,7 +47,7 @@ export function EventCard({ event }: { event: Event }) {
       </p>
 
       <div className="mt-4 flex items-end justify-between gap-4 border-t pt-3">
-        <div className="space-y-1.5 text-xs text-muted-foreground">
+        <div className="min-w-0 flex-1 space-y-1.5 text-xs text-muted-foreground">
           <div className="flex items-center gap-1.5">
             <CalendarDays className="h-3.5 w-3.5 shrink-0" />
             <span>{formatEventDate(event.date)}</span>
@@ -41,6 +55,17 @@ export function EventCard({ event }: { event: Event }) {
           <div className="flex items-center gap-1.5">
             <MapPin className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{event.location}</span>
+          </div>
+          <div className="flex items-center gap-2 pt-0.5">
+            <div className="h-1 w-full max-w-[120px] overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary/70"
+                style={{ width: `${fillPercent}%` }}
+              />
+            </div>
+            <span className="shrink-0">
+              {event.registered}/{event.capacity}
+            </span>
           </div>
         </div>
         <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-200 group-hover:opacity-70" />

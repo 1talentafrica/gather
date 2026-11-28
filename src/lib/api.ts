@@ -4,7 +4,10 @@ import type {
   EventInput,
   FieldErrors,
   Organizer,
+  Participant,
   SignupInput,
+  TeamCounts,
+  TeamId,
 } from "./types"
 
 export class ApiError extends Error {
@@ -53,15 +56,22 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  listEvents: () => request<{ events: Event[] }>("/api/events"),
+  listEvents: (includePast = false) =>
+    request<{ events: Event[] }>(
+      `/api/events${includePast ? "?includePast=true" : ""}`,
+    ),
 
   getEvent: (id: number) => request<{ event: Event }>(`/api/events/${id}`),
 
   register: (id: number, input: { name: string; email: string }) =>
-    request<{ registration: Attendee; seatsRemaining: number }>(
-      `/api/events/${id}/registrations`,
-      { method: "POST", body: JSON.stringify(input) },
-    ),
+    request<{
+      registration: Attendee
+      seatsRemaining: number
+      alreadyRegistered: boolean
+    }>(`/api/events/${id}/registrations`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
 
   session: () =>
     request<{ authenticated: boolean; organizer: Organizer | null }>(
@@ -83,8 +93,33 @@ export const api = {
   logout: () =>
     request<{ authenticated: boolean }>("/api/auth/logout", { method: "POST" }),
 
+  myParticipant: () =>
+    request<{ participant: Participant | null }>("/api/participants/me"),
+
+  saveParticipant: (input: { name: string; team: TeamId }) =>
+    request<{ participant: Participant }>("/api/participants", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  updateParticipant: (input: { name: string; team: TeamId }) =>
+    request<{ participant: Participant }>("/api/participants/me", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+
+  teamStats: () =>
+    request<{ counts: TeamCounts }>("/api/participants/stats"),
+
+  config: () => request<{ hardened: boolean }>("/api/config"),
+
   organizerEvents: () =>
     request<{ events: Event[] }>("/api/organizer/events"),
+
+  organizerParticipants: () =>
+    request<{ participants: Participant[]; counts: TeamCounts }>(
+      "/api/organizer/participants",
+    ),
 
   createEvent: (input: EventInput) =>
     request<{ event: Event }>("/api/organizer/events", {
@@ -99,9 +134,10 @@ export const api = {
     }),
 
   deleteEvent: (id: number) =>
-    request<{ deleted: boolean }>(`/api/organizer/events/${id}`, {
-      method: "DELETE",
-    }),
+    request<{ deleted: boolean; alreadyGone: boolean }>(
+      `/api/organizer/events/${id}`,
+      { method: "DELETE" },
+    ),
 
   attendees: (id: number) =>
     request<{ event: Event; attendees: Attendee[] }>(

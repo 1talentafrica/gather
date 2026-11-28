@@ -1,4 +1,9 @@
-import { ArrowRight, CalendarPlus, ClipboardList, Users } from "lucide-react"
+import {
+  ArrowRight,
+  CalendarPlus,
+  ClipboardList,
+  Users,
+} from "lucide-react"
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 
@@ -26,6 +31,21 @@ const features = [
   },
 ]
 
+function Stat({
+  label,
+  value,
+}: {
+  label: string
+  value: number | string
+}) {
+  return (
+    <div className="rounded-xl border bg-card px-4 py-3">
+      <p className="text-lg font-semibold tracking-tight">{value}</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">{label}</p>
+    </div>
+  )
+}
+
 export function LandingPage() {
   const { organizer } = useSession()
   const [events, setEvents] = useState<Event[] | null>(null)
@@ -34,9 +54,9 @@ export function LandingPage() {
     let cancelled = false
 
     api
-      .listEvents()
+      .listEvents(true)
       .then((data) => {
-        if (!cancelled) setEvents(data.events.slice(0, 3))
+        if (!cancelled) setEvents(data.events)
       })
       .catch(() => {
         if (!cancelled) setEvents([])
@@ -47,6 +67,16 @@ export function LandingPage() {
     }
   }, [])
 
+  const upcoming = events?.filter((event) => !event.isPast) ?? []
+  const seatsOpen = upcoming.reduce(
+    (total, event) => total + event.seatsRemaining,
+    0,
+  )
+  const registered = events?.reduce(
+    (total, event) => total + event.registered,
+    0,
+  )
+
   return (
     <div className="animate-fade-in">
       <section className="relative">
@@ -54,10 +84,10 @@ export function LandingPage() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -mx-5 bg-[radial-gradient(ellipse_at_top,rgba(94,106,210,0.16),transparent_65%)] sm:-mx-10"
         />
-        <div className="relative mx-auto max-w-3xl pb-16 pt-6 text-center sm:pb-24 sm:pt-14">
+        <div className="relative mx-auto max-w-3xl pb-14 pt-6 text-center sm:pb-20 sm:pt-14">
           <span className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground shadow-sm">
             <span className="h-1.5 w-1.5 rounded-full bg-success" />
-            Now taking registrations
+            AIMeetAbuja hackathon · four teams, one app
           </span>
 
           <h1 className="mt-6 text-balance text-4xl font-semibold leading-[1.06] tracking-tight sm:text-6xl">
@@ -86,10 +116,18 @@ export function LandingPage() {
           <p className="mt-4 text-xs text-muted-foreground">
             Free to use. Takes about a minute to set up.
           </p>
+
+          {events && events.length > 0 && (
+            <div className="mx-auto mt-9 grid max-w-2xl grid-cols-2 gap-2 sm:grid-cols-3">
+              <Stat label="Upcoming events" value={upcoming.length} />
+              <Stat label="Seats still open" value={seatsOpen} />
+              <Stat label="Registrations" value={registered ?? 0} />
+            </div>
+          )}
         </div>
       </section>
 
-      {events && events.length > 0 && (
+      {upcoming.length > 0 && (
         <section className="border-t pt-10">
           <div className="mb-5 flex items-end justify-between gap-4">
             <div>
@@ -107,7 +145,7 @@ export function LandingPage() {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {events.map((event) => (
+            {upcoming.slice(0, 3).map((event) => (
               <EventCard key={event.id} event={event} />
             ))}
           </div>

@@ -1,75 +1,85 @@
-import { randomBytes } from "node:crypto"
+import type { Organizer } from "@shared/types"
 import type { Context, MiddlewareHandler } from "hono"
 import { deleteCookie, getCookie, setCookie } from "hono/cookie"
 
-import { findOrganizerById, type Organizer } from "./organizers.js"
+import { first, hashToken, run, type AppEnv } from "./d1"
 
 const COOKIE_NAME = "gather_session"
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000
 
-interface Session {
-  organizerId: number
-  expiresAt: number
+function randomToken(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("")
 }
 
-const sessions = new Map<string, Session>()
-
-declare module "hono" {
-  interface ContextVariableMap {
-    organizer: Organizer
-  }
+function cookieIsSecure(c: Context<AppEnv>): boolean {
+  return new URL(c.req.url).protocol === "https:"
 }
 
-function removeExpiredSessions(): void {
-  const now = Date.now()
-  for (const [token, session] of sessions) {
-    if (session.expiresAt <= now) sessions.delete(token)
-  }
-}
-
-export function currentOrganizer(c: Context): Organizer | null {
+export async function currentOrganizer(
+  c: Context<AppEnv>,
+): Promise<Organizer | null> {
   const token = getCookie(c, COOKIE_NAME)
   if (!token) return null
 
-  const session = sessions.get(token)
-  if (!session) return null
-
-  if (session.expiresAt <= Date.now()) {
-    sessions.delete(token)
-    return null
-  }
-
-  const organizer = findOrganizerById(session.organizerId)
-  if (!organizer) sessions.delete(token)
-  return organizer
+  const row = await first<{ id: number; name: string; email: string }>(
+    c.env.DB,
+    `SELECT o.id, o.name, o.email
+       FROM sessions s
+       JOIN organizers o ON o.id = s.organizer_id
+      WHERE s.token_hash = ? AND s.expires_at > ?`,
+    await hashToken(token),
+    Date.now(),
+  )
+  return row ?? null
 }
 
-export function startSession(c: Context, organizerId: number): void {
-  removeExpiredSessions()
+export async function startSession(
+  c: Context<AppEnv>,
+  organizerId: number,
+): Promise<void> {
+  const token = randomToken()
 
-  const token = randomBytes(32).toString("hex")
-  sessions.set(token, {
+  // Expired rows are cheap to remove and cannot be read again.
+  await run(c.env.DB, "DELETE FROM sessions WHERE expires_at <= ?", Date.now())
+  await run(
+    c.env.DB,
+    "INSERT INTO sessions (token_hash, organizer_id, expires_at) VALUES (?, ?, ?)",
+    await hashToken(token),
     organizerId,
-    expiresAt: Date.now() + SESSION_TTL_MS,
-  })
+    Date.now() + SESSION_TTL_MS,
+  )
 
   setCookie(c, COOKIE_NAME, token, {
     httpOnly: true,
     path: "/",
     sameSite: "Lax",
     maxAge: SESSION_TTL_MS / 1000,
-    secure: process.env.COOKIE_SECURE === "true",
+    secure: cookieIsSecure(c),
   })
 }
 
-export function endSession(c: Context): void {
+export async function endSession(c: Context<AppEnv>): Promise<void> {
   const token = getCookie(c, COOKIE_NAME)
-  if (token) sessions.delete(token)
-  deleteCookie(c, COOKIE_NAME, { path: "/" })
+  if (token) {
+    await run(
+      c.env.DB,
+      "DELETE FROM sessions WHERE token_hash = ?",
+      await hashToken(token),
+    )
+  }
+  deleteCookie(c, COOKIE_NAME, {
+    path: "/",
+    secure: cookieIsSecure(c),
+  })
 }
 
-export const requireOrganizer: MiddlewareHandler = async (c, next) => {
-  const organizer = currentOrganizer(c)
+export const requireOrganizer: MiddlewareHandler<AppEnv> = async (
+  c,
+  next,
+) => {
+  const organizer = await currentOrganizer(c)
   if (!organizer) {
     return c.json({ message: "Organizer sign-in required." }, 401)
   }

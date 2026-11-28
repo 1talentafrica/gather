@@ -1,36 +1,38 @@
 {
   "name": "gather",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n server,web -c magenta,cyan \"npm:dev:server\" \"npm:dev:web\"",
-    "dev:server": "tsx watch server/index.ts",
+    "dev": "npm run db:local && concurrently -k -n api,web -c magenta,cyan \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "wrangler dev --port 8788",
     "dev:web": "vite",
+    "start": "wrangler dev --port 8788",
     "build": "vite build",
-    "start": "tsx server/index.ts",
+    "deploy": "npm run build && wrangler deploy",
     "typecheck": "tsc --noEmit",
-    "db:reset": "rm -rf data"
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run test && npm run build",
+    "db:local": "wrangler d1 execute gather --local --file=migrations/0001_init.sql && wrangler d1 execute gather --local --file=migrations/0002_seed.sql",
+    "db:remote": "wrangler d1 execute gather --remote --yes --file=migrations/0001_init.sql && wrangler d1 execute gather --remote --yes --file=migrations/0002_seed.sql",
+    "db:seed:build": "node scripts/build-seed.mjs",
+    "db:reset": "rm -rf .wrangler/state/v3/d1"
   },
   "dependencies": {
-    "@hono/node-server": "^1.13.7",
     "@radix-ui/react-dialog": "^1.1.4",
     "@radix-ui/react-label": "^2.1.1",
     "@radix-ui/react-slot": "^1.1.1",
-    "better-sqlite3": "^11.7.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "dotenv": "^16.4.7",
-    "hono": "^4.6.14",
+    "hono": "^4.13.23",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0",
+    "react-router-dom": "^7.18.7",
     "tailwind-merge": "^2.6.0",
-    "zod": "^3.24.1"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^7.6.12",
     "@types/node": "^22.10.2",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
@@ -39,8 +41,9 @@
     "concurrently": "^9.1.0",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
-    "tsx": "^4.19.2",
     "typescript": "^5.7.2",
-    "vite": "^6.0.5"
+    "vite": "^6.0.5",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.169.0"
   }
 }

@@ -1,12 +1,7 @@
-import { db } from "./db.js"
-import { hashPassword, verifyPassword } from "./passwords.js"
-import { isUniqueConstraintError } from "./sqlite.js"
+import type { Organizer } from "@shared/types"
 
-export interface Organizer {
-  id: number
-  name: string
-  email: string
-}
+import { first, isUniqueViolation, run, type D1Database } from "./d1"
+import { burnPasswordCheck, hashPassword, verifyPassword } from "./passwords"
 
 interface OrganizerRow extends Organizer {
   password_hash: string
@@ -22,51 +17,70 @@ export type SignupResult =
   | { ok: true; organizer: Organizer }
   | { ok: false; reason: "email_taken" }
 
-const findByIdQuery = db.prepare(
-  "SELECT id, name, email, password_hash FROM organizers WHERE id = ?",
-)
-const findByEmailQuery = db.prepare(
-  "SELECT id, name, email, password_hash FROM organizers WHERE email = ?",
-)
-const insertOrganizerQuery = db.prepare(
-  "INSERT INTO organizers (name, email, password_hash) VALUES (?, ?, ?)",
-)
-
 function toOrganizer(row: OrganizerRow): Organizer {
   return { id: row.id, name: row.name, email: row.email }
 }
 
-export function findOrganizerById(id: number): Organizer | null {
-  const row = findByIdQuery.get(id) as OrganizerRow | undefined
+export async function findOrganizerById(
+  db: D1Database,
+  id: number,
+): Promise<Organizer | null> {
+  const row = await first<OrganizerRow>(
+    db,
+    "SELECT id, name, email, password_hash FROM organizers WHERE id = ?",
+    id,
+  )
   return row ? toOrganizer(row) : null
 }
 
-export function createOrganizer(input: SignupInput): SignupResult {
+export async function createOrganizer(
+  db: D1Database,
+  input: SignupInput,
+): Promise<SignupResult> {
   try {
-    const info = insertOrganizerQuery.run(
+    const result = await run(
+      db,
+      "INSERT INTO organizers (name, email, password_hash) VALUES (?, ?, ?)",
       input.name,
       input.email,
-      hashPassword(input.password),
+      await hashPassword(input.password),
     )
-    const organizer = findOrganizerById(Number(info.lastInsertRowid))
-    if (!organizer) throw new Error("Organizer was inserted but could not be read back.")
+    const organizer = await findOrganizerById(
+      db,
+      Number(result.meta.last_row_id),
+    )
+    if (!organizer) {
+      throw new Error("Organizer was inserted but could not be read back.")
+    }
     return { ok: true, organizer }
   } catch (error) {
-    if (isUniqueConstraintError(error)) return { ok: false, reason: "email_taken" }
+    if (isUniqueViolation(error)) return { ok: false, reason: "email_taken" }
     throw error
   }
 }
 
 /**
  * Returns the organizer only when the email exists and the password matches.
- * Unknown emails and wrong passwords intentionally share the same result.
+ * Unknown emails still pay for a password check, so timing does not reveal
+ * which addresses are registered.
  */
-export function verifyOrganizerCredentials(
+export async function verifyOrganizerCredentials(
+  db: D1Database,
   email: string,
   password: string,
-): Organizer | null {
-  const row = findByEmailQuery.get(email) as OrganizerRow | undefined
-  if (!row) return null
-  if (!verifyPassword(password, row.password_hash)) return null
+  hardened = true,
+): Promise<Organizer | null> {
+  const row = await first<OrganizerRow>(
+    db,
+    "SELECT id, name, email, password_hash FROM organizers WHERE email = ?",
+    email,
+  )
+
+  if (!row) {
+    if (hardened) await burnPasswordCheck(password)
+    return null
+  }
+
+  if (!(await verifyPassword(password, row.password_hash))) return null
   return toOrganizer(row)
 }

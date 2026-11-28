@@ -8,7 +8,13 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { ApiError } from "@/lib/api"
 import { toDateTimeLocal } from "@/lib/format"
-import type { Event, EventInput, FieldErrors } from "@/lib/types"
+import {
+  EVENT_CATEGORIES,
+  type Event,
+  type EventCategory,
+  type EventInput,
+  type FieldErrors,
+} from "@/lib/types"
 
 interface EventFormProps {
   initial?: Event | null
@@ -22,6 +28,7 @@ interface FormValues {
   description: string
   date: string
   location: string
+  category: EventCategory
   capacity: string
 }
 
@@ -30,6 +37,7 @@ const emptyValues: FormValues = {
   description: "",
   date: "",
   location: "",
+  category: "Community",
   capacity: "20",
 }
 
@@ -40,6 +48,7 @@ function initialValues(event?: Event | null): FormValues {
     description: event.description,
     date: toDateTimeLocal(event.date),
     location: event.location,
+    category: event.category as EventCategory,
     capacity: String(event.capacity),
   }
 }
@@ -69,8 +78,11 @@ export function EventForm({
   }
 
   function bind(field: keyof FormValues) {
-    return (changeEvent: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      update(field, changeEvent.target.value)
+    return (
+      changeEvent: ChangeEvent<
+        HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+      >,
+    ) => update(field, changeEvent.target.value)
   }
 
   async function handleSubmit(formEvent: FormEvent<HTMLFormElement>) {
@@ -108,6 +120,7 @@ export function EventForm({
         description: values.description.trim(),
         date: new Date(values.date).toISOString(),
         location: values.location.trim(),
+        category: values.category,
         capacity,
       })
     } catch (cause) {
@@ -180,17 +193,36 @@ export function EventForm({
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="location">Location</Label>
-        <Input
-          id="location"
-          placeholder="The Foundry, 12 Bridge Street"
-          value={values.location}
-          onChange={bind("location")}
-          aria-invalid={Boolean(errors.location)}
-          aria-describedby={errors.location ? "location-error" : undefined}
-        />
-        <FieldError id="location-error" message={errors.location} />
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
+        <div className="space-y-1.5">
+          <Label htmlFor="location">Location</Label>
+          <Input
+            id="location"
+            placeholder="The Foundry, 12 Bridge Street"
+            value={values.location}
+            onChange={bind("location")}
+            aria-invalid={Boolean(errors.location)}
+            aria-describedby={errors.location ? "location-error" : undefined}
+          />
+          <FieldError id="location-error" message={errors.location} />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="category">Category</Label>
+          <select
+            id="category"
+            value={values.category}
+            onChange={bind("category")}
+            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            {EVENT_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
+          <FieldError id="category-error" message={errors.category} />
+        </div>
       </div>
 
       {message && (

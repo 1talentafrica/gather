@@ -10,17 +10,26 @@ import type { Event, FieldErrors } from "@/lib/types"
 
 interface RegisterFormProps {
   event: Event
-  onRegistered: (seatsRemaining: number) => void
+  onRegistered: (seatsRemaining: number, alreadyRegistered: boolean) => void
+  onRefresh: () => void
 }
 
-export function RegisterForm({ event, onRegistered }: RegisterFormProps) {
+interface Confirmation {
+  name: string
+  email: string
+  alreadyRegistered: boolean
+}
+
+export function RegisterForm({
+  event,
+  onRegistered,
+  onRefresh,
+}: RegisterFormProps) {
   const [values, setValues] = useState({ name: "", email: "" })
   const [errors, setErrors] = useState<FieldErrors>({})
   const [message, setMessage] = useState("")
   const [submitting, setSubmitting] = useState(false)
-  const [confirmed, setConfirmed] = useState<{ name: string; email: string } | null>(
-    null,
-  )
+  const [confirmed, setConfirmed] = useState<Confirmation | null>(null)
 
   function update(field: "name" | "email", value: string) {
     setValues((current) => ({ ...current, [field]: value }))
@@ -49,13 +58,20 @@ export function RegisterForm({ event, onRegistered }: RegisterFormProps) {
         name: values.name.trim(),
         email: values.email.trim(),
       })
-      onRegistered(result.seatsRemaining)
-      setConfirmed({ name: values.name.trim(), email: values.email.trim() })
+      onRegistered(result.seatsRemaining, result.alreadyRegistered)
+      setConfirmed({
+        name: values.name.trim(),
+        email: values.email.trim(),
+        alreadyRegistered: result.alreadyRegistered,
+      })
       setValues({ name: "", email: "" })
     } catch (cause) {
       if (cause instanceof ApiError) {
         setMessage(cause.message)
         setErrors(cause.fields)
+        // The seat count on screen can be stale if someone else just took the
+        // last seat, so pull the event again before the user retries.
+        if (cause.status === 409) onRefresh()
       } else {
         setMessage("Something went wrong. Please try again.")
       }
@@ -95,19 +111,24 @@ export function RegisterForm({ event, onRegistered }: RegisterFormProps) {
           <Check className="h-5 w-5 text-success" />
         </div>
         <h3 className="mt-4 text-base font-semibold tracking-tight">
-          You're registered
+          {confirmed.alreadyRegistered
+            ? "You're already on the list"
+            : "You're registered"}
         </h3>
         <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-          Your seat is saved for <span className="text-foreground">{confirmed.name}</span>{" "}
-          (<span className="text-foreground">{confirmed.email}</span>).
+          {confirmed.alreadyRegistered ? "That email is already saved for " : "Your seat is saved for "}
+          <span className="text-foreground">{confirmed.name}</span> (
+          <span className="text-foreground">{confirmed.email}</span>).
         </p>
-        <Button
-          variant="outline"
-          className="mt-5 w-full"
-          onClick={() => setConfirmed(null)}
-        >
-          Register another person
-        </Button>
+        {!confirmed.alreadyRegistered && (
+          <Button
+            variant="outline"
+            className="mt-5 w-full"
+            onClick={() => setConfirmed(null)}
+          >
+            Register another person
+          </Button>
+        )}
       </div>
     )
   }

@@ -1,8 +1,13 @@
+import { Sparkles } from "lucide-react"
 import type { ReactNode } from "react"
 import { Link, NavLink } from "react-router-dom"
 
+import { HACKATHON_BRIEFS } from "@shared/briefs"
+
+import { TeamBriefDialog } from "@/components/TeamBriefDialog"
 import { Button } from "@/components/ui/button"
 import { initials } from "@/lib/format"
+import { useParticipant } from "@/lib/participant"
 import { useSession } from "@/lib/session"
 import { cn } from "@/lib/utils"
 
@@ -21,27 +26,53 @@ export function BrandMark({ className }: { className?: string }) {
   )
 }
 
+function BriefButton() {
+  const { participant, openBrief } = useParticipant()
+  const brief = participant ? HACKATHON_BRIEFS[participant.team] : null
+
+  return (
+    <button
+      type="button"
+      onClick={() => openBrief()}
+      className="inline-flex items-center gap-1.5 rounded-md border border-transparent px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-2.5"
+    >
+      {brief ? (
+        <span
+          className="h-2 w-2 rounded-full"
+          style={{ backgroundColor: brief.color }}
+        />
+      ) : (
+        <Sparkles className="h-3.5 w-3.5" />
+      )}
+      <span className="hidden sm:inline">
+        {brief ? `My brief · ${brief.name}` : "Team brief"}
+      </span>
+      <span className="sm:hidden">{brief ? "My brief" : "Brief"}</span>
+    </button>
+  )
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const { organizer, loading } = useSession()
 
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between px-5">
+        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-2 px-4 sm:px-5">
           <Link
             to="/"
-            className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex shrink-0 items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <BrandMark />
             <span className="text-[15px] font-semibold tracking-tight">Gather</span>
           </Link>
 
-          <nav className="flex items-center gap-1">
+          <nav className="flex min-w-0 items-center gap-0.5 sm:gap-1">
             <NavLink
               to="/events"
               className={({ isActive }) =>
                 cn(
-                  "rounded-md px-2.5 py-1.5 text-sm transition-colors sm:px-3",
+                  "rounded-md px-2 py-1.5 text-sm transition-colors sm:px-3",
                   isActive
                     ? "text-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -50,6 +81,8 @@ export function Layout({ children }: { children: ReactNode }) {
             >
               Events
             </NavLink>
+
+            <BriefButton />
 
             {loading ? (
               <span
@@ -61,7 +94,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 to="/organizer"
                 className={({ isActive }) =>
                   cn(
-                    "ml-1 flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm transition-colors",
+                    "ml-1 flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm transition-colors sm:px-2.5",
                     isActive
                       ? "border-foreground/20 bg-secondary text-foreground"
                       : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",
@@ -71,7 +104,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
                   {initials(organizer.name)}
                 </span>
-                Dashboard
+                <span className="hidden sm:inline">Dashboard</span>
               </NavLink>
             ) : (
               <>
@@ -79,7 +112,7 @@ export function Layout({ children }: { children: ReactNode }) {
                   to="/login"
                   className={({ isActive }) =>
                     cn(
-                      "rounded-md px-2.5 py-1.5 text-sm transition-colors sm:px-3",
+                      "hidden rounded-md px-2 py-1.5 text-sm transition-colors sm:block sm:px-3",
                       isActive
                         ? "text-foreground"
                         : "text-muted-foreground hover:text-foreground",
@@ -89,7 +122,10 @@ export function Layout({ children }: { children: ReactNode }) {
                   Sign in
                 </NavLink>
                 <Button asChild size="sm" className="ml-1">
-                  <Link to="/signup">Get started</Link>
+                  <Link to="/signup">
+                    <span className="hidden sm:inline">Get started</span>
+                    <span className="sm:hidden">Join</span>
+                  </Link>
                 </Button>
               </>
             )}
@@ -103,10 +139,12 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <footer className="border-t">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-1 px-5 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <span>Gather — a small events demo.</span>
-          <span>Hono · React · SQLite</span>
+          <span>Gather — built for the AIMeetAbuja hackathon.</span>
+          <span>Cloudflare Workers · D1 · React</span>
         </div>
       </footer>
+
+      <TeamBriefDialog />
     </div>
   )
 }

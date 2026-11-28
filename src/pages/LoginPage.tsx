@@ -1,5 +1,5 @@
 import { Loader2 } from "lucide-react"
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { Link, Navigate, useNavigate } from "react-router-dom"
 
 import { AuthShell } from "@/components/AuthShell"
@@ -20,6 +20,16 @@ export function LoginPage() {
   const [fields, setFields] = useState<FieldErrors>({})
   const [message, setMessage] = useState("")
   const [submitting, setSubmitting] = useState(false)
+  const [hardened, setHardened] = useState(true)
+
+  useEffect(() => {
+    api
+      .config()
+      .then((data) => setHardened(data.hardened))
+      .catch(() => {
+        // If config fails, assume the hardened build.
+      })
+  }, [])
 
   if (organizer) return <Navigate to="/organizer" replace />
 
@@ -109,11 +119,19 @@ export function LoginPage() {
         </Button>
       </form>
 
-      <p className="mt-5 text-center text-xs leading-relaxed text-muted-foreground">
-        Demo account:{" "}
-        <code className="rounded bg-muted px-1 py-0.5">organizer@gather.local</code>{" "}
-        / <code className="rounded bg-muted px-1 py-0.5">organizer</code>
-      </p>
+      {hardened ? (
+        <p className="mt-5 text-center text-xs leading-relaxed text-muted-foreground">
+          Accounts are for organizers. Attendees never need one.
+        </p>
+      ) : (
+        <p className="mt-5 text-center text-xs leading-relaxed text-muted-foreground">
+          Demo account:{" "}
+          <code className="rounded bg-muted px-1 py-0.5">
+            organizer@gather.local
+          </code>{" "}
+          / <code className="rounded bg-muted px-1 py-0.5">organizer</code>
+        </p>
+      )}
     </AuthShell>
   )
 }

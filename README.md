@@ -1,106 +1,190 @@
 # Gather
 
-A small, clean event management app. Browse upcoming events, reserve a seat with
-just your name and email, and manage everything from an organizer dashboard.
+A small, clean event management app, built for the **AIMeetAbuja hackathon**.
+Browse events, reserve a seat with just your name and email, and manage
+everything from an organizer dashboard.
 
-Built with **Hono**, **React**, **Tailwind CSS**, **shadcn/ui**, and **SQLite**.
+The hackathon has four teams — development, cyber security, automation, and
+creatives. A **Team brief** button opens a short form, then shows the brief for
+the team you picked. The choice is saved in the browser and in D1, so the brief
+stays available on return visits.
 
-## Features
+> **Hackathon pen-test build:** production is intentionally running with the
+> security hardening switched off so the cyber-security team has real findings.
+> The demo account `organizer@gather.local` / `organizer` is active and shown on
+> the login page. Do not use this build with real attendee data. Set
+> `HARDENED = "true"` in `wrangler.toml` to restore the hardened app. Full
+> checklist: [docs/security-lab.md](docs/security-lab.md).
 
-- Landing page with a product intro, upcoming events, and calls to action
-- Public list of upcoming events with seats remaining
-- Event detail page with date, location, capacity, and registration form
-- Organizer signup and sign-in with email and password
-- Each organizer manages only their own events
-- Organizer dashboard for creating, editing, and deleting events
-- Attendee list per event
-- Server-side validation with clear success and error messages
-- Responsive UI with a minimal, Linear-inspired look
-- SQLite storage with a unique constraint per event and email
+## Stack
 
-## Requirements
+| Layer      | Choice                                              |
+| ---------- | --------------------------------------------------- |
+| Frontend   | React 18, Vite, Tailwind CSS, shadcn/ui primitives  |
+| API        | Hono on Cloudflare Workers                          |
+| Database   | Cloudflare D1 (SQLite), with numbered SQL migrations |
+| Passwords  | PBKDF2-SHA256 (WebCrypto) with per-account salt     |
+| Sessions   | Random 256-bit token, SHA-256 hashed at rest in D1  |
 
-- Node.js 20 or newer
-- npm
+## Local development
 
-## Quick start
+Requirements: Node.js 20+ and a Cloudflare account (the free plan is enough).
 
 ```bash
 npm install
-npm run dev
+npm run dev          # applies local D1 schema + seed, then starts API :8788 and UI :5173
 ```
+
+If you prefer to run the steps separately, `npm run db:local` then
+`npm run dev:api` and `npm run dev:web`.
 
 Open **http://localhost:5173**.
 
-The API runs on port `8787` and the Vite dev server proxies `/api` requests to
-it. On first run, three sample events are added so the app is not empty.
+The seed adds 5 organizers, 17 events (upcoming and past), 582 registrations,
+and 24 team sign-ups. The lab demo account is `organizer@gather.local` /
+`organizer`. The same values are written to `data/seed-credentials.json`
+(git-ignored).
 
-## Organizer access
-
-Create an account at **http://localhost:5173/signup**, or use the seeded demo
-account:
-
-```
-Email:    organizer@gather.local
-Password: organizer
-```
-
-The demo account owns the sample events. New accounts start with an empty
-dashboard and manage only the events they create.
-
-## Production build
+To rebuild the local database from scratch:
 
 ```bash
-npm run build
-npm start
+npm run db:reset && npm run db:local
 ```
 
-The Hono server serves the built frontend and the API together at
-**http://localhost:8787**.
+## Cloudflare D1
+
+The database binding lives in `wrangler.toml`:
+
+```toml
+[[d1_databases]]
+binding = "DB"
+database_name = "gather"
+database_id = "..."
+```
+
+Apply schema and seed data:
+
+```bash
+npm run db:remote     # --remote --yes, safe to run twice
+```
+
+Regenerate the seed SQL after changing `scripts/build-seed.mjs`:
+
+```bash
+npm run db:seed:build
+```
+
+Migrations are append-only. Add a new numbered file instead of editing one
+that has already been applied.
+
+## Deploy
+
+```bash
+npm run deploy        # builds the frontend, then deploys the Worker
+```
+
+Wrangler prints the `*.workers.dev` URL. Static assets are served by Cloudflare
+Assets; only `/api/*` wakes the Worker. Security headers for static files live
+in `public/_headers`.
 
 ## Scripts
 
-| Command             | What it does                                      |
-| ------------------- | ------------------------------------------------- |
-| `npm run dev`       | Run the API and Vite dev server together          |
-| `npm run build`     | Build the frontend into `dist/`                   |
-| `npm start`         | Serve the built app and API (port 8787)           |
-| `npm run typecheck` | Type-check the whole project                      |
-| `npm run db:reset`  | Delete the local database; it is reseeded on next start |
+| Command              | What it does                                      |
+| -------------------- | ------------------------------------------------- |
+| `npm run dev`        | Run the Worker API and Vite dev server together   |
+| `npm run db:local`   | Apply schema + seed to the local D1 database      |
+| `npm run db:remote`  | Apply schema + seed to the remote D1 database     |
+| `npm run db:reset`   | Delete local D1 state                             |
+| `npm run db:seed:build` | Regenerate `migrations/0002_seed.sql`          |
+| `npm run build`      | Build the frontend into `dist/`                   |
+| `npm run deploy`     | Build and deploy to Cloudflare Workers            |
+| `npm run typecheck`  | Type-check the whole project                      |
+| `npm test`           | Run unit tests                                    |
+| `npm run check`      | Typecheck, test, and build                        |
 
-## Configuration
+## API
 
-All settings are optional. Copy `.env.example` to `.env` to use them.
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| GET | `/api/health` | — | Health + D1 check |
+| GET | `/api/config` | — | Whether the hardened build is active |
+| GET | `/api/events` | — | Upcoming events (`?includePast=true` for all) |
+| GET | `/api/events/:id` | — | One event |
+| POST | `/api/events/:id/registrations` | — | Register (idempotent per event + email) |
+| GET | `/api/participants/me` | cookie | Current team brief |
+| POST | `/api/participants` | — | Create or update a team brief |
+| PUT | `/api/participants/me` | cookie | Change name or team |
+| GET | `/api/participants/stats` | — | Team totals |
+| GET | `/api/auth/session` | — | Current organizer |
+| POST | `/api/auth/signup` / `login` / `logout` | — | Organizer auth |
+| GET/POST | `/api/organizer/events` | session | List / create own events |
+| PUT/DELETE | `/api/organizer/events/:id` | session | Update / delete own event |
+| GET | `/api/organizer/events/:id/attendees` | session | Attendee list |
+| GET | `/api/organizer/participants` | session | Team briefs and totals |
 
-| Variable        | Default          | Purpose                                        |
-| --------------- | ---------------- | ---------------------------------------------- |
-| `PORT`          | `8787`           | API / production server port                   |
-| `SEED`          | `true`           | Set to `false` to start with no sample events  |
-| `DB_PATH`       | `data/gather.db` | SQLite file location                           |
-| `COOKIE_SECURE` | `false`          | Set to `true` when serving over HTTPS          |
+## Safety properties
 
-## Project structure
+The behaviours below are split by build. **Production currently runs
+`HARDENED = "false"`** for the pen-test exercise; the security team is expected
+to find the missing controls. See [docs/security-lab.md](docs/security-lab.md).
+
+Always true, in both builds:
+
+- A registration is a single conditional insert, so the last seat cannot be
+  oversold. A D1 trigger is the second line of defence.
+- Capacity cannot be edited below the number of people already registered.
+- Event registration and organizer access are scoped in SQL, not only in the UI.
+- Repeating a registration returns 200 with `alreadyRegistered: true` instead of
+  a misleading error.
+- Repeating a delete returns 200, so a lost response does not look like failure.
+- SQL is parameterized, React escapes user text, and there is no raw HTML
+  rendering.
+- Passwords use PBKDF2-SHA256 with a per-account salt.
+
+Only in the hardened build (`HARDENED = "true"`):
+
+- Request bodies are capped at 48 KB.
+- Login, signup, and team-brief endpoints are rate limited through D1.
+- Unknown emails still pay for a password check, so login timing does not reveal
+  which addresses exist.
+- `Secure` cookies are set automatically on HTTPS, and every response carries
+  `nosniff`, `frame-ancestors 'none'`, a strict CSP, and HSTS.
+- The demo account is not displayed and should not have a known password.
+
+## Project layout
 
 ```
 server/
-  index.ts        Hono app, routes, static file serving
-  db.ts           SQLite connection, schema, sample data
-  events.ts       Event and registration queries
+  worker.ts       Worker entry
+  app.ts          Hono routes and middleware
+  d1.ts           D1 query helpers and bindings types
+  events.ts       Event + registration rules
   organizers.ts   Organizer accounts
-  auth.ts         Organizer sessions and route protection
-  passwords.ts    Password hashing and verification
-  validation.ts   Zod schemas for request bodies
+  auth.ts         D1-backed sessions
+  participants.ts Team briefs
+  passwords.ts    PBKDF2 hashing
+  rate-limit.ts   Shared fixed-window limiter
+  validation.ts   Zod schemas
+shared/
+  types.ts        Shapes used by both sides
+  briefs.ts       The four team briefs
 src/
-  pages/          Landing, events, event detail, login, signup, organizer, 404
-  components/     Event cards, forms, dialogs, auth shell, shadcn/ui primitives
-  lib/            API client, session context, types, formatting helpers
-data/             SQLite database (created at runtime, git-ignored)
+  pages/          Landing, events, detail, auth, organizer, 404
+  components/     Cards, forms, dialogs, layout, team brief
+  lib/            API client, sessions, participant context, formatting
+migrations/
+  0001_init.sql   Schema, indexes, capacity triggers
+  0002_seed.sql   Generated demo data
+scripts/
+  build-seed.mjs  Seed generator
 ```
 
 ## Notes
 
-- The database is created automatically at `data/gather.db`.
-- Passwords are hashed with scrypt and a per-account salt.
-- Sessions are kept in memory, so restarting the server signs organizers out.
-- This is a local demo app. Before using it for anything real, review the
-  authentication, input handling, and concurrency behaviour for your needs.
+- This is a hackathon app with demo data. Replace the seeded credentials and
+  review the security notes before using it for real attendee data.
+- D1 is a single-writer database. The schema is designed for that model; no
+  long interactive transactions are used.
+- Unit tests cover validation and brief content. The API was exercised against
+  local D1 with curl for auth, rate limiting, body limits, registration
+  idempotency, full events, and organizer scoping.

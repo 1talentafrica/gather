@@ -30,6 +30,7 @@ export function SignupPage() {
   })
   const [fields, setFields] = useState<FieldErrors>({})
   const [message, setMessage] = useState("")
+  const [emailTaken, setEmailTaken] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   if (organizer) return <Navigate to="/organizer" replace />
@@ -41,6 +42,7 @@ export function SignupPage() {
   async function handleSubmit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault()
     setMessage("")
+    setEmailTaken(false)
     setFields({})
 
     const clientErrors: FieldErrors = {}
@@ -74,6 +76,7 @@ export function SignupPage() {
       if (cause instanceof ApiError) {
         setMessage(cause.message)
         setFields(cause.fields)
+        setEmailTaken(cause.status === 409)
       } else {
         setMessage("Something went wrong. Please try again.")
       }
@@ -158,7 +161,21 @@ export function SignupPage() {
 
         {message && (
           <Alert variant="destructive">
-            <AlertDescription>{message}</AlertDescription>
+            <AlertDescription>
+              {message}
+              {emailTaken && (
+                <>
+                  {" "}
+                  <Link
+                    to="/login"
+                    className="font-medium underline underline-offset-2"
+                  >
+                    Sign in instead
+                  </Link>
+                  .
+                </>
+              )}
+            </AlertDescription>
           </Alert>
         )}
 

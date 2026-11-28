@@ -8,6 +8,8 @@ import {
   Trash2,
   Users,
 } from "lucide-react"
+
+import { HACKATHON_BRIEFS, TEAM_ORDER } from "@shared/briefs"
 import { useEffect, useState } from "react"
 import { Navigate, useNavigate } from "react-router-dom"
 
@@ -26,9 +28,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { api, ApiError } from "@/lib/api"
-import { formatEventDate } from "@/lib/format"
+import { formatEventDate, initials } from "@/lib/format"
 import { useSession } from "@/lib/session"
-import type { Event, EventInput } from "@/lib/types"
+import type { Event, EventInput, Participant, TeamCounts } from "@/lib/types"
 
 function OrganizerSkeleton() {
   return (
@@ -47,6 +49,10 @@ export function OrganizerPage() {
   const [events, setEvents] = useState<Event[] | null>(null)
   const [loadError, setLoadError] = useState("")
   const [notice, setNotice] = useState("")
+  const [teams, setTeams] = useState<{
+    participants: Participant[]
+    counts: TeamCounts
+  } | null>(null)
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Event | null>(null)
@@ -78,8 +84,18 @@ export function OrganizerPage() {
     }
   }
 
+  async function loadTeams() {
+    try {
+      setTeams(await api.organizerParticipants())
+    } catch {
+      // The events list is the primary content; team totals can fail quietly.
+    }
+  }
+
   useEffect(() => {
-    if (organizer) void loadEvents()
+    if (!organizer) return
+    void loadEvents()
+    void loadTeams()
   }, [organizer])
 
   function openCreate() {
@@ -229,6 +245,7 @@ export function OrganizerPage() {
                       <h2 className="truncate text-sm font-semibold tracking-tight">
                         {event.title}
                       </h2>
+                      <Badge variant="muted">{event.category}</Badge>
                       {event.isPast && <Badge variant="muted">Past</Badge>}
                       {!event.isPast && event.seatsRemaining <= 0 && (
                         <Badge variant="destructive">Full</Badge>
@@ -287,6 +304,75 @@ export function OrganizerPage() {
           </div>
         )}
       </div>
+
+      {teams && teams.counts.total > 0 && (
+        <section className="mt-12 border-t pt-8">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              Hackathon
+            </p>
+            <h2 className="mt-2 text-lg font-semibold tracking-tight">
+              Teams and briefs
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {teams.counts.total}{" "}
+              {teams.counts.total === 1 ? "person has" : "people have"} claimed a
+              brief. Counts update as people fill in the form.
+            </p>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {TEAM_ORDER.map((teamId) => {
+              const brief = HACKATHON_BRIEFS[teamId]
+              return (
+                <div
+                  key={teamId}
+                  className="rounded-xl border bg-card px-4 py-3"
+                  style={{ borderTopColor: brief.color, borderTopWidth: 3 }}
+                >
+                  <p className="text-lg font-semibold tracking-tight">
+                    {teams.counts.teams[teamId] ?? 0}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {brief.name}
+                  </p>
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="mt-4 overflow-hidden rounded-xl border bg-card">
+            <div className="border-b bg-muted/30 px-4 py-2 text-xs font-medium text-muted-foreground">
+              Latest team sign-ups
+            </div>
+            <ul className="max-h-64 divide-y overflow-y-auto">
+              {teams.participants.slice(0, 20).map((participant) => {
+                const brief = HACKATHON_BRIEFS[participant.team]
+                return (
+                  <li
+                    key={participant.id}
+                    className="flex items-center gap-3 px-4 py-2.5"
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
+                      {initials(participant.name)}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      {participant.name}
+                    </span>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: brief.color }}
+                      />
+                      {brief.name}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        </section>
+      )}
 
       <Dialog
         open={formOpen}

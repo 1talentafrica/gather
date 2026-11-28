@@ -3,6 +3,8 @@ dist
 data
 .env
 .env.local
+.dev.vars
+.wrangler
 .DS_Store
 *.log
 structure.md

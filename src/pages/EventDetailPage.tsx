@@ -77,6 +77,15 @@ export function EventDetailPage() {
     }
   }, [eventId])
 
+  function refreshEvent() {
+    api
+      .getEvent(eventId)
+      .then((data) => setEvent(data.event))
+      .catch(() => {
+        // Keep the current view; the user already has an error message.
+      })
+  }
+
   if (status === "loading") return <DetailSkeleton />
 
   if (status === "error") {
@@ -135,6 +144,7 @@ export function EventDetailPage() {
             <Badge variant={event.isPast ? "muted" : "default"}>
               {event.isPast ? "Past event" : "Upcoming"}
             </Badge>
+            <Badge variant="muted">{event.category}</Badge>
             <Badge
               variant={
                 event.seatsRemaining <= 0
@@ -203,13 +213,16 @@ export function EventDetailPage() {
             <CardContent>
               <RegisterForm
                 event={event}
-                onRegistered={(seatsRemaining) =>
+                onRefresh={refreshEvent}
+                onRegistered={(seatsRemaining, alreadyRegistered) =>
                   setEvent((current) =>
                     current
                       ? {
                           ...current,
                           seatsRemaining,
-                          registered: current.registered + 1,
+                          registered: alreadyRegistered
+                            ? current.registered
+                            : current.registered + 1,
                         }
                       : current,
                   )

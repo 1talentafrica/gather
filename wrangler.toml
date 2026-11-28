@@ -1,0 +1,23 @@
+name = "gather"
+main = "server/worker.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# Cloudflare serves the built React app directly. Only /api/* wakes the Worker,
+# which keeps the free-tier CPU cost near zero for page views.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gather"
+database_id = "b8211db4-2bd3-4b60-9c78-894064c5b402"
+
+[vars]
+# Hackathon pen-test build. "false" intentionally turns off the hardening
+# added after the engineering review so the security team has real findings.
+# Set this to "true" (or remove it) and redeploy to restore the hardened app.
+HARDENED = "false"
