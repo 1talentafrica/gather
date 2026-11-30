@@ -65,7 +65,7 @@ database_id = "..."
 Apply schema and seed data:
 
 ```bash
-npm run db:remote     # --remote --yes, safe to run twice
+npm run db:remote     # wrangler d1 migrations apply --remote
 ```
 
 Regenerate the seed SQL after changing `scripts/build-seed.mjs`:
@@ -92,7 +92,7 @@ in `public/_headers`.
 | Command              | What it does                                      |
 | -------------------- | ------------------------------------------------- |
 | `npm run dev`        | Run the Worker API and Vite dev server together   |
-| `npm run db:local`   | Apply schema + seed to the local D1 database      |
+| `npm run db:local`   | Apply migrations to the local D1 database          |
 | `npm run db:remote`  | Apply schema + seed to the remote D1 database     |
 | `npm run db:reset`   | Delete local D1 state                             |
 | `npm run db:seed:build` | Regenerate `migrations/0002_seed.sql`          |
@@ -116,10 +116,15 @@ in `public/_headers`.
 | PUT | `/api/participants/me` | cookie | Change name or team |
 | GET | `/api/participants/stats` | — | Team totals |
 | GET | `/api/auth/session` | — | Current organizer |
-| POST | `/api/auth/signup` / `login` / `logout` | — | Organizer auth |
+| POST | `/api/auth/signup` / `login` / `logout` | — | Account auth (signup creates an attendee) |
+| POST | `/api/auth/forgot-password` / `reset-password` | — | Email a reset code, then set a new password |
+| GET | `/api/account/registrations` | account | Seats reserved with your email |
+| PUT | `/api/account/profile` | account | Update your name and email |
+| POST/GET | `/api/lab/mailboxes` / `mailboxes/messages` | key | Disposable lab inbox (out of scope) |
 | GET/POST | `/api/organizer/events` | session | List / create own events |
 | PUT/DELETE | `/api/organizer/events/:id` | session | Update / delete own event |
 | GET | `/api/organizer/events/:id/attendees` | session | Attendee list |
+| GET | `/api/organizer/events/:id/attendees/export` | session | Attendee list as CSV |
 | GET | `/api/organizer/participants` | session | Team briefs and totals |
 
 ## Safety properties
@@ -133,6 +138,8 @@ Always true, in both builds:
 - A registration is a single conditional insert, so the last seat cannot be
   oversold. A D1 trigger is the second line of defence.
 - Capacity cannot be edited below the number of people already registered.
+- Accounts have a role; signup creates an attendee, and the organizer area is
+  gated on the organizer role.
 - Event registration and organizer access are scoped in SQL, not only in the UI.
 - Repeating a registration returns 200 with `alreadyRegistered: true` instead of
   a misleading error.
@@ -162,8 +169,11 @@ server/
   organizers.ts   Organizer accounts
   auth.ts         D1-backed sessions
   participants.ts Team briefs
+  organizers.ts   Organizer accounts and profiles
   passwords.ts    PBKDF2 hashing
   rate-limit.ts   Shared fixed-window limiter
+  recovery.ts     Password-reset codes
+  mail.ts         Lab mail catcher + disposable inboxes
   validation.ts   Zod schemas
 shared/
   types.ts        Shapes used by both sides
@@ -175,6 +185,7 @@ src/
 migrations/
   0001_init.sql   Schema, indexes, capacity triggers
   0002_seed.sql   Generated demo data
+  0003_accounts_and_recovery.sql  Roles, reset codes, lab mail
 scripts/
   build-seed.mjs  Seed generator
 ```

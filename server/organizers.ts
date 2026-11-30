@@ -1,4 +1,4 @@
-import type { Organizer } from "@shared/types"
+import type { Organizer, Role } from "@shared/types"
 
 import { first, isUniqueViolation, run, type D1Database } from "./d1"
 import { burnPasswordCheck, hashPassword, verifyPassword } from "./passwords"
@@ -11,6 +11,7 @@ export interface SignupInput {
   name: string
   email: string
   password: string
+  role: Role
 }
 
 export type SignupResult =
@@ -18,7 +19,7 @@ export type SignupResult =
   | { ok: false; reason: "email_taken" }
 
 function toOrganizer(row: OrganizerRow): Organizer {
-  return { id: row.id, name: row.name, email: row.email }
+  return { id: row.id, name: row.name, email: row.email, role: row.role }
 }
 
 export async function findOrganizerById(
@@ -27,7 +28,7 @@ export async function findOrganizerById(
 ): Promise<Organizer | null> {
   const row = await first<OrganizerRow>(
     db,
-    "SELECT id, name, email, password_hash FROM organizers WHERE id = ?",
+    "SELECT id, name, email, role, password_hash FROM organizers WHERE id = ?",
     id,
   )
   return row ? toOrganizer(row) : null
@@ -40,9 +41,10 @@ export async function createOrganizer(
   try {
     const result = await run(
       db,
-      "INSERT INTO organizers (name, email, password_hash) VALUES (?, ?, ?)",
+      "INSERT INTO organizers (name, email, role, password_hash) VALUES (?, ?, ?, ?)",
       input.name,
       input.email,
+      input.role,
       await hashPassword(input.password),
     )
     const organizer = await findOrganizerById(
@@ -72,7 +74,7 @@ export async function verifyOrganizerCredentials(
 ): Promise<Organizer | null> {
   const row = await first<OrganizerRow>(
     db,
-    "SELECT id, name, email, password_hash FROM organizers WHERE email = ?",
+    "SELECT id, name, email, role, password_hash FROM organizers WHERE email = ?",
     email,
   )
 
@@ -83,4 +85,56 @@ export async function verifyOrganizerCredentials(
 
   if (!(await verifyPassword(password, row.password_hash))) return null
   return toOrganizer(row)
+}
+
+export async function findOrganizerByEmail(
+  db: D1Database,
+  email: string,
+): Promise<Organizer | null> {
+  const row = await first<OrganizerRow>(
+    db,
+    "SELECT id, name, email, role, password_hash FROM organizers WHERE email = ?",
+    email,
+  )
+  return row ? toOrganizer(row) : null
+}
+
+export type ProfileResult =
+  | { ok: true; organizer: Organizer }
+  | { ok: false; reason: "not_found" | "email_taken" }
+
+export async function updateProfile(
+  db: D1Database,
+  id: number,
+  input: { name: string; email: string },
+): Promise<ProfileResult> {
+  try {
+    const result = await run(
+      db,
+      "UPDATE organizers SET name = ?, email = ? WHERE id = ?",
+      input.name,
+      input.email,
+      id,
+    )
+    if (result.meta.changes === 0) return { ok: false, reason: "not_found" }
+  } catch (error) {
+    if (isUniqueViolation(error)) return { ok: false, reason: "email_taken" }
+    throw error
+  }
+
+  const organizer = await findOrganizerById(db, id)
+  return organizer ? { ok: true, organizer } : { ok: false, reason: "not_found" }
+}
+
+export async function setPassword(
+  db: D1Database,
+  id: number,
+  password: string,
+): Promise<void> {
+  await run(
+    db,
+    "UPDATE organizers SET password_hash = ? WHERE id = ?",
+    await hashPassword(password),
+    id,
+  )
 }

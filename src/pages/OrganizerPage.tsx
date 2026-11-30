@@ -93,7 +93,7 @@ export function OrganizerPage() {
   }
 
   useEffect(() => {
-    if (!organizer) return
+    if (!organizer || organizer.role !== "organizer") return
     void loadEvents()
     void loadTeams()
   }, [organizer])
@@ -172,6 +172,7 @@ export function OrganizerPage() {
   }
 
   if (!organizer) return <Navigate to="/login" replace />
+  if (organizer.role !== "organizer") return <Navigate to="/account" replace />
 
   return (
     <div className="animate-fade-in">

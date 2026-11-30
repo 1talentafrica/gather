@@ -190,6 +190,20 @@ export function EventDetailPage() {
             </div>
           </div>
 
+          <p className="mt-4 text-sm text-muted-foreground">
+            Hosted by{" "}
+            <span className="font-medium text-foreground">
+              {event.organizer_name}
+            </span>{" "}
+            ·{" "}
+            <a
+              href={`mailto:${event.organizer_email}`}
+              className="underline-offset-2 hover:text-foreground hover:underline"
+            >
+              {event.organizer_email}
+            </a>
+          </p>
+
           <h2 className="mt-8 text-sm font-medium">About this event</h2>
           <p className="mt-3 whitespace-pre-line text-sm leading-7 text-muted-foreground">
             {event.description}

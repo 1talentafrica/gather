@@ -1,4 +1,6 @@
 import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
   CalendarX2,
   History,
   Plus,
@@ -13,11 +15,26 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { api, ApiError } from "@/lib/api"
-import { EVENT_CATEGORIES, type Event } from "@/lib/types"
+import {
+  EVENT_CATEGORIES,
+  type Event,
+  type EventSort,
+  type SortOrder,
+} from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 function EventCardSkeleton() {
   return <div className="h-[248px] animate-pulse rounded-xl border bg-muted/40" />
+}
+
+type SortChoice = "recommended" | EventSort
+
+const SORT_LABELS: Record<SortChoice, string> = {
+  recommended: "Upcoming first",
+  date: "Date",
+  title: "Title",
+  seats: "Seats left",
+  created: "Recently added",
 }
 
 function sortForDisplay(a: Event, b: Event): number {
@@ -33,12 +50,14 @@ export function EventsPage() {
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState("All")
   const [showPast, setShowPast] = useState(false)
+  const [sort, setSort] = useState<SortChoice>("recommended")
+  const [order, setOrder] = useState<SortOrder>("asc")
 
   function load() {
     setError("")
     setEvents(null)
     api
-      .listEvents(true)
+      .listEvents(true, sort === "recommended" ? undefined : { sort, order })
       .then((data) => setEvents(data.events))
       .catch((cause) => {
         setError(
@@ -52,7 +71,8 @@ export function EventsPage() {
 
   useEffect(() => {
     load()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sort, order])
 
   const categories = useMemo(() => {
     if (!events) return []
@@ -64,7 +84,7 @@ export function EventsPage() {
     if (!events) return []
     const needle = query.trim().toLowerCase()
 
-    return events
+    const list = events
       .filter((event) => {
         if (!showPast && event.isPast) return false
         if (category !== "All" && event.category !== category) return false
@@ -73,8 +93,9 @@ export function EventsPage() {
           .toLowerCase()
           .includes(needle)
       })
-      .sort(sortForDisplay)
-  }, [events, query, category, showPast])
+    // Explicit sorts keep the server's order.
+    return sort === "recommended" ? list.sort(sortForDisplay) : list
+  }, [events, query, category, showPast, sort])
 
   const hasFilters = query.trim().length > 0 || category !== "All" || showPast
 
@@ -133,6 +154,41 @@ export function EventsPage() {
             <History className="h-4 w-4" />
             {showPast ? "Past included" : "Include past"}
           </Button>
+          <div className="flex shrink-0 gap-1">
+            <select
+              value={sort}
+              onChange={(changeEvent) =>
+                setSort(changeEvent.target.value as SortChoice)
+              }
+              aria-label="Sort events"
+              className="h-9 rounded-md border border-input bg-background px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {(Object.keys(SORT_LABELS) as SortChoice[]).map((key) => (
+                <option key={key} value={key}>
+                  {SORT_LABELS[key]}
+                </option>
+              ))}
+            </select>
+            {sort !== "recommended" && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-9 w-9"
+                onClick={() =>
+                  setOrder((current) => (current === "asc" ? "desc" : "asc"))
+                }
+                aria-label={order === "asc" ? "Ascending" : "Descending"}
+                title={order === "asc" ? "Ascending" : "Descending"}
+              >
+                {order === "asc" ? (
+                  <ArrowUpNarrowWide className="h-4 w-4" />
+                ) : (
+                  <ArrowDownWideNarrow className="h-4 w-4" />
+                )}
+              </Button>
+            )}
+          </div>
         </div>
 
         <div className="flex gap-1.5 overflow-x-auto pb-1">

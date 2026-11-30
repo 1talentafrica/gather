@@ -3,9 +3,17 @@ import { bodyLimit } from "hono/body-limit"
 import { getCookie, setCookie } from "hono/cookie"
 import { logger } from "hono/logger"
 
-import { currentOrganizer, endSession, requireOrganizer, startSession } from "./auth"
+import {
+  currentOrganizer,
+  endAllSessionsFor,
+  endSession,
+  requireAccount,
+  requireOrganizer,
+  startSession,
+} from "./auth"
 import type { AppEnv } from "./d1"
 import {
+  attendeesToCsv,
   createEvent,
   deleteEvent,
   findEvent,
@@ -13,11 +21,19 @@ import {
   listAttendees,
   listEvents,
   listEventsForOrganizer,
+  listRegistrationsByEmail,
   registerForEvent,
   updateEvent,
   type UpdateEventResult,
 } from "./events"
-import { createOrganizer, verifyOrganizerCredentials } from "./organizers"
+import { createMailbox, LAB_MAIL_DOMAIN, readMailbox, sendMail } from "./mail"
+import {
+  createOrganizer,
+  findOrganizerByEmail,
+  setPassword,
+  updateProfile,
+  verifyOrganizerCredentials,
+} from "./organizers"
 import {
   createParticipant,
   findParticipantByToken,
@@ -27,11 +43,21 @@ import {
 } from "./participants"
 import { clearOldRateLimits, consumeRateLimit } from "./rate-limit"
 import {
+  consumeResetCode,
+  createResetCode,
+  HARDENED_RESET_POLICY,
+  LAB_RESET_POLICY,
+} from "./recovery"
+import {
+  accountSignupSchema,
   eventSchema,
+  forgotPasswordSchema,
   loginSchema,
   parseBody,
   participantSchema,
+  profileSchema,
   registrationSchema,
+  resetPasswordSchema,
   signupSchema,
 } from "./validation"
 
@@ -138,7 +164,13 @@ app.get("/api/config", (c) => c.json({ hardened: isHardened(c) }))
 
 app.get("/api/events", async (c) => {
   const includePast = c.req.query("includePast") === "true"
-  return c.json({ events: await listEvents(c.env.DB, { includePast }) })
+  const events = await listEvents(c.env.DB, {
+    includePast,
+    sort: c.req.query("sort"),
+    order: c.req.query("order"),
+    strictOrder: isHardened(c),
+  })
+  return c.json({ events })
 })
 
 app.get("/api/events/:id", async (c) => {
@@ -193,12 +225,25 @@ app.post("/api/auth/signup", async (c) => {
   const blocked = await guard(c, "signup", 5, 30 * 60 * 1000)
   if (blocked) return blocked
 
-  const parsed = parseBody(signupSchema, await readJson(c))
-  if (!parsed.ok) {
-    return c.json({ message: parsed.message, fields: parsed.fields }, 400)
+  const body = await readJson(c)
+
+  // New accounts are attendees. Organizers are promoted by the Gather team.
+  let input: Parameters<typeof createOrganizer>[1]
+  if (isHardened(c)) {
+    const parsed = parseBody(signupSchema, body)
+    if (!parsed.ok) {
+      return c.json({ message: parsed.message, fields: parsed.fields }, 400)
+    }
+    input = { ...parsed.data, role: "attendee" }
+  } else {
+    const parsed = parseBody(accountSignupSchema, body)
+    if (!parsed.ok) {
+      return c.json({ message: parsed.message, fields: parsed.fields }, 400)
+    }
+    input = parsed.data
   }
 
-  const result = await createOrganizer(c.env.DB, parsed.data)
+  const result = await createOrganizer(c.env.DB, input)
   if (!result.ok) {
     return c.json({ message: "An account with this email already exists." }, 409)
   }
@@ -234,6 +279,113 @@ app.post("/api/auth/login", async (c) => {
 app.post("/api/auth/logout", async (c) => {
   await endSession(c)
   return c.json({ authenticated: false })
+})
+
+const RESET_SENT_MESSAGE =
+  "If an account uses that email, we've sent it a reset code. It expires in 15 minutes."
+const RESET_INVALID_MESSAGE = "That code is not valid or has expired."
+
+app.post("/api/auth/forgot-password", async (c) => {
+  const blocked = await guard(c, "forgot", 5, 15 * 60 * 1000)
+  if (blocked) return blocked
+
+  const parsed = parseBody(forgotPasswordSchema, await readJson(c))
+  if (!parsed.ok) {
+    return c.json({ message: parsed.message, fields: parsed.fields }, 400)
+  }
+
+  const policy = isHardened(c) ? HARDENED_RESET_POLICY : LAB_RESET_POLICY
+  const account = await findOrganizerByEmail(c.env.DB, parsed.data.email)
+  if (account) {
+    const code = await createResetCode(c.env.DB, account.id, policy)
+    await sendMail(
+      c.env.DB,
+      account.email,
+      "Your Gather password reset code",
+      `Hi ${account.name},\n\nYour password reset code is ${code}. It expires in 15 minutes.\n\nIf you didn't ask for this, you can ignore this email.\n\n— Gather`,
+    )
+  }
+
+  // digits tells the form how many boxes to draw.
+  return c.json({ sent: true, message: RESET_SENT_MESSAGE, digits: policy.digits })
+})
+
+app.post("/api/auth/reset-password", async (c) => {
+  const blocked = await guard(c, "reset", 10, 15 * 60 * 1000)
+  if (blocked) return blocked
+
+  const parsed = parseBody(resetPasswordSchema, await readJson(c))
+  if (!parsed.ok) {
+    return c.json({ message: parsed.message, fields: parsed.fields }, 400)
+  }
+
+  const account = await findOrganizerByEmail(c.env.DB, parsed.data.email)
+  if (!account) return c.json({ message: RESET_INVALID_MESSAGE }, 400)
+
+  const policy = isHardened(c) ? HARDENED_RESET_POLICY : LAB_RESET_POLICY
+  const check = await consumeResetCode(
+    c.env.DB,
+    account.id,
+    parsed.data.code,
+    policy,
+  )
+  if (check !== "ok") return c.json({ message: RESET_INVALID_MESSAGE }, 400)
+
+  await setPassword(c.env.DB, account.id, parsed.data.password)
+  await endAllSessionsFor(c, account.id)
+  return c.json({ reset: true })
+})
+
+app.use("/api/account/*", requireAccount)
+
+app.get("/api/account/registrations", async (c) => {
+  return c.json({
+    registrations: await listRegistrationsByEmail(
+      c.env.DB,
+      c.get("organizer").email,
+    ),
+  })
+})
+
+app.put("/api/account/profile", async (c) => {
+  const parsed = parseBody(profileSchema, await readJson(c))
+  if (!parsed.ok) {
+    return c.json({ message: parsed.message, fields: parsed.fields }, 400)
+  }
+
+  const me = c.get("organizer")
+  // The settings form sends the account id it loaded with.
+  const accountId = isHardened(c) ? me.id : (parsed.data.id ?? me.id)
+
+  const result = await updateProfile(c.env.DB, accountId, {
+    name: parsed.data.name,
+    email: parsed.data.email,
+  })
+  if (!result.ok) {
+    return result.reason === "email_taken"
+      ? c.json(
+          {
+            message: "Another account already uses that email.",
+            fields: { email: "Another account already uses that email." },
+          },
+          409,
+        )
+      : c.json({ message: "Account not found." }, 404)
+  }
+
+  return c.json({ organizer: result.organizer })
+})
+
+// Lab mail catcher: disposable inboxes for the hackathon. Out of scope.
+app.post("/api/lab/mailboxes", async (c) => {
+  return c.json(await createMailbox(c.env.DB), 201)
+})
+
+app.get("/api/lab/mailboxes/messages", async (c) => {
+  const key = c.req.header("x-mailbox-key")?.trim()
+  const mailbox = key ? await readMailbox(c.env.DB, key) : null
+  if (!mailbox) return c.json({ message: "Mailbox not found." }, 404)
+  return c.json({ ...mailbox, domain: LAB_MAIL_DOMAIN })
 })
 
 app.get("/api/participants/me", async (c) => {
@@ -397,6 +549,37 @@ app.get("/api/organizer/events/:id/attendees", async (c) => {
   if (!event) return c.json({ message: "Event not found." }, 404)
 
   return c.json({ event, attendees: await listAttendees(c.env.DB, id) })
+})
+
+app.get("/api/organizer/events/:id/attendees/export", async (c) => {
+  const id = parseId(c.req.param("id"))
+  if (id === null) return c.json({ message: "Event not found." }, 404)
+
+  const event = await findEventForOrganizer(
+    c.env.DB,
+    id,
+    c.get("organizer").id,
+  )
+  if (!event) return c.json({ message: "Event not found." }, 404)
+
+  // The dashboard passes eventId explicitly so a combined, multi-event export
+  // can reuse this handler later.
+  const exportId = isHardened(c)
+    ? id
+    : (parseId(c.req.query("eventId") ?? "") ?? id)
+
+  const csv = attendeesToCsv(
+    await listAttendees(c.env.DB, exportId),
+    isHardened(c),
+  )
+  const slug =
+    event.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") ||
+    "event"
+
+  return c.body(csv, 200, {
+    "Content-Type": "text/csv; charset=utf-8",
+    "Content-Disposition": `attachment; filename="${slug}-attendees.csv"`,
+  })
 })
 
 app.get("/api/organizer/participants", async (c) => {

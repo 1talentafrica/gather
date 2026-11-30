@@ -15,6 +15,7 @@ run_worker_first = ["/api/*"]
 binding = "DB"
 database_name = "gather"
 database_id = "b8211db4-2bd3-4b60-9c78-894064c5b402"
+migrations_dir = "migrations"
 
 [vars]
 # Hackathon pen-test build. "false" intentionally turns off the hardening

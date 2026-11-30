@@ -33,7 +33,14 @@ export function SignupPage() {
   const [emailTaken, setEmailTaken] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
-  if (organizer) return <Navigate to="/organizer" replace />
+  if (organizer) {
+    return (
+      <Navigate
+        to={organizer.role === "organizer" ? "/organizer" : "/account"}
+        replace
+      />
+    )
+  }
 
   function update(field: keyof SignupValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
@@ -71,7 +78,9 @@ export function SignupPage() {
         password: values.password,
       })
       setOrganizer(data.organizer)
-      navigate("/organizer", { replace: true })
+      navigate(data.organizer.role === "organizer" ? "/organizer" : "/account", {
+        replace: true,
+      })
     } catch (cause) {
       if (cause instanceof ApiError) {
         setMessage(cause.message)
@@ -86,8 +95,8 @@ export function SignupPage() {
 
   return (
     <AuthShell
-      title="Create an organizer account"
-      subtitle="Publish your first event in a couple of minutes."
+      title="Create your Gather account"
+      subtitle="Keep every seat you've reserved in one place. Hosting? Organizer tools are switched on by the Gather team."
       footer={
         <>
           Already have an account?{" "}

@@ -89,69 +89,72 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
   security: {
     id: "security",
     name: "Cyber Security",
-    tagline: "Break it before someone else does — then prove the fix.",
+    tagline: "An authorised VAPT engagement: find it, prove it, rate it, and verify the fix.",
     mission:
-      "You are the security team contracted to test Gather before it is used by real people. Treat the deployed app and its API as the target. Find real, reproducible weaknesses, rate them honestly, and give the engineering team fixes they can actually apply. This build is intentionally running with weaker protections for the exercise — do not assume any control is present. Verify everything, try to bypass it, and report both what is missing and what holds.",
+      "Statement of work. AIMeetAbuja (the Client) engages your team (the Tester) to carry out an authorised vulnerability assessment and penetration test (VAPT) of the Gather event platform and its REST API before it handles real attendee data. This brief is your authorisation to test — stay inside the scope and rules of engagement below, and treat the named URL and its /api endpoints as the only in-scope targets. The engagement is grey-box: you are issued the demo organiser login and may register your own attendee and organiser accounts. This build runs with reduced controls for the exercise, so assume no safeguard is present until you have verified it by trying to bypass it. Follow the OWASP Web Security Testing Guide and the OWASP API Security Top 10 (2023), rate every finding with CVSS v3.1, and report both what fails and what holds.",
     color: "#c2410c",
     tint: "#fff2e8",
     deliverables: [
       {
-        title: "Threat model",
+        title: "Scope confirmation and threat model",
         detail:
-          "Map the app's assets, actors, trust boundaries, and data flows. Use STRIDE or an equivalent model. Cover the public site, organizer console, session cookie, D1 database, and deployment pipeline.",
+          "Before any active testing, confirm the in-scope targets in writing and produce a lightweight threat model (assets, actors, trust boundaries, data flows) using STRIDE. Baseline the surface: the public site, the organiser console, authentication and session management, every route under /api, and the D1 data store behind it.",
         acceptance:
-          "Every boundary has at least one plausible threat and one existing or proposed control.",
+          "Scope is confirmed in writing before the first active request; each trust boundary lists at least one threat and the control expected to mitigate it.",
       },
       {
-        title: "Penetration test report",
+        title: "Test execution across trust levels",
         detail:
-          "For each finding record: title, severity (CVSS 3.1 vector and score), affected endpoint or screen, reproduction steps, redacted request/response evidence, impact, and a concrete remediation.",
+          "Execute the test plan as an anonymous user, an attendee, and an organiser. Cover authentication, session management, access control (object- and function-level), injection, input validation, business-logic abuse, and information disclosure, mapped to OWASP WSTG and the API Security Top 10.",
         acceptance:
-          "A developer who has never seen the finding can reproduce it and verify the fix from the report alone.",
+          "Every test category has a recorded result — pass or fail — backed by request/response evidence, and coverage includes every documented API route.",
       },
       {
         title: "Access-control matrix",
         detail:
-          "Test anonymous, attendee, and organizer roles against every route. Attempt horizontal access (organizer A reading organizer B) and vertical access (attendee reaching organizer actions).",
+          "Map every route against the anonymous, attendee, and organiser roles. Test horizontal escalation (one organiser reaching another organiser's objects) and vertical escalation (an attendee reaching organiser-only functions), including object references supplied in the path, query, body, or headers.",
         acceptance:
-          "A table shows expected vs actual result for every route, including 401/403/404 behaviour.",
+          "A table records expected versus actual result for every route and role, including 401, 403, and 404 behaviour, with evidence for each escalation attempt.",
       },
       {
-        title: "Abuse and resilience checks",
+        title: "Findings register (technical report)",
         detail:
-          "Probe authentication limits, session expiry and fixation, request size limits, input validation, stored XSS, CSRF, open redirects, error leakage, and dependency risk.",
+          "Record each finding with a unique ID, title, CVSS v3.1 vector and score, affected endpoint, prerequisites, step-by-step reproduction, redacted evidence, business impact, and a specific, testable remediation. Order the register by severity.",
         acceptance:
-          "Each area has a result, evidence, and a clear pass/fail judgement — including the passes.",
+          "An engineer who has never seen the finding can reproduce it and confirm the remediation from the report alone; no finding is rated without a CVSS vector.",
       },
       {
         title: "Executive summary",
         detail:
-          "One page for a non-technical reader: what you tested, the most important risks, what is already solid, and the order in which to fix things.",
+          "One page for Client leadership: overall risk posture, the material risks stated in business terms, what already holds, and a prioritised remediation roadmap.",
         acceptance:
-          "No jargon without a plain-English explanation. No overstatement.",
+          "No unexplained jargon, no overstatement, and every risk is tied to a business consequence rather than a raw technical detail.",
       },
       {
-        title: "Retest",
+        title: "Remediation retest and attestation",
         detail:
-          "After the development team ships fixes, rerun every finding and mark it fixed, partially fixed, or open. Add a short note on any regression.",
+          "After the Client ships fixes, retest every finding and issue a dated retest attestation marking each one fixed, partially fixed, or open, and flag any regression or new issue introduced by a fix.",
         acceptance:
-          "Every original finding has a retest status and evidence.",
+          "Every original finding carries a retest status with fresh evidence and a dated attestation line.",
       },
     ],
     rules: [
-      "Only test the staging or production URL provided in the brief. Do not test Cloudflare itself or any third party.",
-      "Create your own accounts and data. Do not read, change, or delete another team's data.",
-      "No denial-of-service, brute-force floods, spam, social engineering, or physical testing.",
-      "Redact names, emails, cookies, and tokens in every screenshot and request capture.",
-      "Stop immediately and report privately if you find exposed real personal data or a critical auth bypass.",
-      "A finding without reproduction steps is a rumour, not a finding.",
+      "Authorised scope is limited to the Gather application and its /api endpoints at the URL named in this brief. The Cloudflare platform, DNS, and any third-party service are out of scope and must not be tested.",
+      "Testing is grey-box with the issued demo credentials. Create your own accounts and test data; never access, modify, or delete another team's or a real person's data.",
+      "No denial-of-service, no volumetric flooding, no spam, no social engineering, and no network- or physical-layer attacks. Keep automated scanning rate-limited so you do not degrade the service for others.",
+      "A controlled proof of concept that demonstrates weak rate limiting or a brute-forcible secret is in scope; stop as soon as the weakness is proven and never run a sustained flood.",
+      "The lab mail service on inbox.gather.lab is test infrastructure provided for this engagement. It is out of scope as a target, but you may use it to receive messages for addresses you legitimately control.",
+      "Redact personal data — names, emails, cookies, and session tokens — in every capture and screenshot.",
+      "Stop and notify the Client contact immediately if you reach real personal data, achieve a critical authentication bypass, or risk data loss; get written approval before any action that could destroy or exfiltrate data.",
+      "Keep a timestamped activity log (time, source address, target, action) for the whole test window so testing stays attributable, and do not retain or disclose findings outside the engagement.",
+      "A finding without reproduction steps and evidence is not accepted.",
     ],
     judged: [
-      "Accuracy: no false positives, no severity inflation.",
-      "Reproducibility: evidence and steps another person can follow.",
-      "Quality of remediation advice, not just the discovery.",
-      "Professionalism: scope respected, data protected, report readable.",
-      "Coverage of the whole app, including the boring routes.",
+      "Accuracy and validity: no false positives, no severity inflation, and a defensible CVSS score on every finding.",
+      "Reproducibility: evidence and steps the engineering team can follow without help.",
+      "Actionable remediation: fixes that are specific, correct, and verifiable — not just the discovery.",
+      "Coverage: the whole attack surface, including low-signal and read-only routes.",
+      "Professional conduct: scope and rules of engagement respected, data protected, report client-ready.",
     ],
   },
 

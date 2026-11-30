@@ -1,7 +1,7 @@
 {
   "name": "gather",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "type": "module",
   "scripts": {
     "dev": "npm run db:local && concurrently -k -n api,web -c magenta,cyan \"npm:dev:api\" \"npm:dev:web\"",
@@ -13,8 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm run test && npm run build",
-    "db:local": "wrangler d1 execute gather --local --file=migrations/0001_init.sql && wrangler d1 execute gather --local --file=migrations/0002_seed.sql",
-    "db:remote": "wrangler d1 execute gather --remote --yes --file=migrations/0001_init.sql && wrangler d1 execute gather --remote --yes --file=migrations/0002_seed.sql",
+    "db:local": "wrangler d1 migrations apply gather --local",
+    "db:remote": "wrangler d1 migrations apply gather --remote",
     "db:seed:build": "node scripts/build-seed.mjs",
     "db:reset": "rm -rf .wrangler/state/v3/d1"
   },
@@ -45,5 +45,10 @@
     "vite": "^6.0.5",
     "vitest": "^5.1.2",
     "wrangler": "^4.169.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "esbuild@0.25.12": true,
+    "workerd@1.20261127.1": true
   }
 }

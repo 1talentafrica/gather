@@ -18,6 +18,28 @@ The code still contains the hardened paths. A single flag restores them.
 | Demo account | `organizer@gather.local` / `organizer` is active and displayed on the login page. |
 | Session storage | Sessions are still in D1 (this was a reliability change, not a security fix). |
 
+## Added attack surface for this build
+
+This build also ships new account and self-service features. They are **in
+scope** and each hides at least one application-logic flaw for the security team
+to find. The flaws are not listed here on purpose — finding and proving them is
+the exercise. All of them are closed when `HARDENED = "true"`.
+
+| Feature | Where to look |
+| --- | --- |
+| Account roles | Signup now creates an *attendee*; organizers have elevated access. `/account` vs `/organizer`. |
+| Attendee CSV export | Export button in the organizer attendees dialog. |
+| Event sorting | `?sort=` and `?order=` on `GET /api/events` and the events page dropdown. |
+| Password reset | `POST /api/auth/forgot-password` and `/reset-password`, UI at `/forgot-password`. |
+| Profile settings | `PUT /api/account/profile`, UI on `/account`. |
+
+The **lab inbox** at `/inbox` (API: `POST /api/lab/mailboxes`,
+`GET /api/lab/mailboxes/messages`) is test infrastructure, **out of scope**. It
+only exists because the lab has no real email provider: it hands you a disposable
+`@inbox.gather.lab` address and shows mail sent to *that* address only. Use it to
+receive password-reset codes for addresses you control. Do not report the inbox
+itself.
+
 ## What is still in place
 
 - Parameterized SQL everywhere.
@@ -28,6 +50,8 @@ The code still contains the hardened paths. A single flag restores them.
 - Input validation with Zod.
 - D1-only database access (no public database endpoint).
 - A 12-hour session expiry.
+- The lab inbox only returns mail for a mailbox whose random key the caller
+  holds; it never exposes another account's real mailbox.
 
 These are intentionally left correct so the security team can report both
 findings and passes, and so a mistake in one area does not expose the whole app.

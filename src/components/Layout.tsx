@@ -91,7 +91,7 @@ export function Layout({ children }: { children: ReactNode }) {
               />
             ) : organizer ? (
               <NavLink
-                to="/organizer"
+                to={organizer.role === "organizer" ? "/organizer" : "/account"}
                 className={({ isActive }) =>
                   cn(
                     "ml-1 flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm transition-colors sm:px-2.5",
@@ -104,7 +104,9 @@ export function Layout({ children }: { children: ReactNode }) {
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
                   {initials(organizer.name)}
                 </span>
-                <span className="hidden sm:inline">Dashboard</span>
+                <span className="hidden sm:inline">
+                  {organizer.role === "organizer" ? "Dashboard" : "My account"}
+                </span>
               </NavLink>
             ) : (
               <>
@@ -140,7 +142,12 @@ export function Layout({ children }: { children: ReactNode }) {
       <footer className="border-t">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-1 px-5 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span>Gather — built for the AIMeetAbuja hackathon.</span>
-          <span>Cloudflare Workers · D1 · React</span>
+          <span>
+            Cloudflare Workers · D1 · React ·{" "}
+            <Link to="/inbox" className="hover:text-foreground hover:underline">
+              Lab inbox
+            </Link>
+          </span>
         </div>
       </footer>
 

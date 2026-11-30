@@ -19,6 +19,16 @@ export const EVENT_CATEGORIES = [
 
 export type EventCategory = (typeof EVENT_CATEGORIES)[number]
 
+export const ROLES = ["attendee", "organizer"] as const
+
+export type Role = (typeof ROLES)[number]
+
+export const EVENT_SORTS = ["date", "title", "seats", "created"] as const
+
+export type EventSort = (typeof EVENT_SORTS)[number]
+
+export type SortOrder = "asc" | "desc"
+
 export interface Event {
   id: number
   organizer_id: number
@@ -29,6 +39,8 @@ export interface Event {
   category: string
   capacity: number
   created_at: string
+  organizer_name: string
+  organizer_email: string
   registered: number
   seatsRemaining: number
   isPast: boolean
@@ -42,10 +54,29 @@ export interface Attendee {
   created_at: string
 }
 
+/** Any signed-in account. Kept under the original name; role says what it can do. */
 export interface Organizer {
   id: number
   name: string
   email: string
+  role: Role
+}
+
+export interface MyRegistration {
+  id: number
+  event_id: number
+  event_title: string
+  event_date: string
+  event_location: string
+  created_at: string
+}
+
+export interface LabMessage {
+  id: number
+  to_address: string
+  subject: string
+  body: string
+  created_at: string
 }
 
 export interface EventInput {

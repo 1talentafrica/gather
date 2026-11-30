@@ -1,4 +1,10 @@
-import type { Attendee, Event, EventInput } from "@shared/types"
+import type {
+  Attendee,
+  Event,
+  EventInput,
+  EventSort,
+  MyRegistration,
+} from "@shared/types"
 
 import {
   all,
@@ -20,13 +26,51 @@ interface EventRow {
   created_at: string
 }
 
-type EventRowWithCount = EventRow & { registered: number }
+type EventRowWithCount = EventRow & {
+  registered: number
+  organizer_name: string
+  organizer_email: string
+}
 
 const selectWithCount = `
   SELECT e.*,
+         o.name  AS organizer_name,
+         o.email AS organizer_email,
          (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id) AS registered
   FROM events e
+  JOIN organizers o ON o.id = e.organizer_id
 `
+
+/** Sort keys from the events page, mapped to real columns. */
+const SORT_COLUMNS: Record<EventSort, string> = {
+  date: "e.date",
+  title: "e.title COLLATE NOCASE",
+  seats: "(e.capacity - registered)",
+  created: "e.created_at",
+}
+
+export interface ListEventsOptions {
+  includePast?: boolean
+  sort?: string
+  order?: string
+  /** Hardened build: only ASC or DESC reach the query. */
+  strictOrder?: boolean
+}
+
+function orderBy(options: ListEventsOptions): string {
+  const column =
+    SORT_COLUMNS[(options.sort ?? "date") as EventSort] ?? SORT_COLUMNS.date
+
+  // Placeholders can't be used for ORDER BY, so the clause is assembled here.
+  // The column comes from the map above; the direction is the dropdown value.
+  const direction = options.strictOrder
+    ? options.order?.toLowerCase() === "desc"
+      ? "DESC"
+      : "ASC"
+    : options.order?.trim() || "ASC"
+
+  return `ORDER BY ${column} ${direction}, e.id ASC`
+}
 
 function toEvent(row: EventRowWithCount): Event {
   return {
@@ -38,16 +82,14 @@ function toEvent(row: EventRowWithCount): Event {
 
 export async function listEvents(
   db: D1Database,
-  options: { includePast?: boolean } = {},
+  options: ListEventsOptions = {},
 ): Promise<Event[]> {
+  const order = orderBy(options)
   const rows = options.includePast
-    ? await all<EventRowWithCount>(
-        db,
-        `${selectWithCount} ORDER BY e.date ASC`,
-      )
+    ? await all<EventRowWithCount>(db, `${selectWithCount} ${order}`)
     : await all<EventRowWithCount>(
         db,
-        `${selectWithCount} WHERE e.date >= ? ORDER BY e.date ASC`,
+        `${selectWithCount} WHERE e.date >= ? ${order}`,
         new Date().toISOString(),
       )
   return rows.map(toEvent)
@@ -279,4 +321,47 @@ export async function listAttendees(
     "SELECT * FROM registrations WHERE event_id = ? ORDER BY created_at ASC",
     eventId,
   )
+}
+
+export async function listRegistrationsByEmail(
+  db: D1Database,
+  email: string,
+): Promise<MyRegistration[]> {
+  return all<MyRegistration>(
+    db,
+    `SELECT r.id, r.event_id, r.created_at,
+            e.title AS event_title, e.date AS event_date, e.location AS event_location
+       FROM registrations r
+       JOIN events e ON e.id = r.event_id
+      WHERE r.email = ?
+      ORDER BY e.date ASC`,
+    email,
+  )
+}
+
+const CSV_FORMULA_PREFIX = /^[=+\-@\t\r]/
+
+function csvCell(value: unknown, neutralizeFormulas: boolean): string {
+  let text = String(value ?? "")
+  if (neutralizeFormulas && CSV_FORMULA_PREFIX.test(text)) text = `'${text}`
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
+export function attendeesToCsv(
+  attendees: Attendee[],
+  neutralizeFormulas: boolean,
+): string {
+  const header = "id,event_id,name,email,registered_at"
+  const lines = attendees.map((attendee) =>
+    [
+      attendee.id,
+      attendee.event_id,
+      attendee.name,
+      attendee.email,
+      attendee.created_at,
+    ]
+      .map((value) => csvCell(value, neutralizeFormulas))
+      .join(","),
+  )
+  return [header, ...lines].join("\r\n") + "\r\n"
 }

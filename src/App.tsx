@@ -7,8 +7,11 @@ import {
 } from "react-router-dom"
 
 import { Layout } from "@/components/Layout"
+import { AccountPage } from "@/pages/AccountPage"
 import { EventDetailPage } from "@/pages/EventDetailPage"
 import { EventsPage } from "@/pages/EventsPage"
+import { ForgotPasswordPage } from "@/pages/ForgotPasswordPage"
+import { InboxPage } from "@/pages/InboxPage"
 import { LandingPage } from "@/pages/LandingPage"
 import { LoginPage } from "@/pages/LoginPage"
 import { NotFoundPage } from "@/pages/NotFoundPage"
@@ -36,7 +39,10 @@ export default function App() {
           <Route path="/events/:id" element={<EventDetailPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/account" element={<AccountPage />} />
           <Route path="/organizer" element={<OrganizerPage />} />
+          <Route path="/inbox" element={<InboxPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </Layout>

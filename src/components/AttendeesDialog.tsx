@@ -1,7 +1,8 @@
-import { Loader2, Users } from "lucide-react"
+import { Download, Loader2, Users } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -101,6 +102,17 @@ export function AttendeesDialog({
               </li>
             ))}
           </ul>
+        )}
+
+        {event && attendees && attendees.length > 0 && (
+          <div className="flex justify-end">
+            <Button asChild variant="outline" size="sm">
+              <a href={api.attendeesExportUrl(event.id)} download>
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </a>
+            </Button>
+          </div>
         )}
       </DialogContent>
     </Dialog>

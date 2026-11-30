@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { EVENT_CATEGORIES, TEAM_IDS } from "@shared/types"
+import { EVENT_CATEGORIES, ROLES, TEAM_IDS } from "@shared/types"
 
 const emailField = z
   .string({ error: "Enter your email." })
@@ -58,6 +58,43 @@ export const signupSchema = z.object({
   email: emailField,
   password: z
     .string({ error: "Choose a password." })
+    .min(8, "Password must be at least 8 characters.")
+    .max(200, "Password must be 200 characters or fewer."),
+})
+
+/**
+ * Signup plus an account role. The organizer-invite script posts through the
+ * same endpoint, so the role is part of the payload; the web form leaves it
+ * out and gets the default.
+ */
+export const accountSignupSchema = signupSchema.extend({
+  role: z.enum(ROLES, { error: "Choose a valid role." }).default("attendee"),
+})
+
+const nameField = z
+  .string({ error: "Enter your name." })
+  .trim()
+  .min(2, "Name must be at least 2 characters.")
+  .max(80, "Name must be 80 characters or fewer.")
+
+export const profileSchema = z.object({
+  id: z.coerce.number().int().positive().optional(),
+  name: nameField,
+  email: emailField,
+})
+
+export const forgotPasswordSchema = z.object({
+  email: emailField,
+})
+
+export const resetPasswordSchema = z.object({
+  email: emailField,
+  code: z
+    .string({ error: "Enter the code from your email." })
+    .trim()
+    .regex(/^\d{4,8}$/, "Enter the code from your email."),
+  password: z
+    .string({ error: "Choose a new password." })
     .min(8, "Password must be at least 8 characters.")
     .max(200, "Password must be 200 characters or fewer."),
 })

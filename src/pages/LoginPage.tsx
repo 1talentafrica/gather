@@ -31,7 +31,14 @@ export function LoginPage() {
       })
   }, [])
 
-  if (organizer) return <Navigate to="/organizer" replace />
+  if (organizer) {
+    return (
+      <Navigate
+        to={organizer.role === "organizer" ? "/organizer" : "/account"}
+        replace
+      />
+    )
+  }
 
   async function handleSubmit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault()
@@ -50,7 +57,9 @@ export function LoginPage() {
     try {
       const data = await api.login({ email: email.trim(), password })
       setOrganizer(data.organizer)
-      navigate("/organizer", { replace: true })
+      navigate(data.organizer.role === "organizer" ? "/organizer" : "/account", {
+        replace: true,
+      })
     } catch (cause) {
       if (cause instanceof ApiError) {
         setMessage(cause.message)
@@ -65,12 +74,12 @@ export function LoginPage() {
   return (
     <AuthShell
       title="Welcome back"
-      subtitle="Sign in to manage your events and attendees."
+      subtitle="Sign in to see your seats, or manage your events."
       footer={
         <>
           New here?{" "}
           <Link to="/signup" className="font-medium text-foreground hover:underline">
-            Create an organizer account
+            Create an account
           </Link>
         </>
       }
@@ -93,7 +102,15 @@ export function LoginPage() {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="password">Password</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="password">Password</Label>
+            <Link
+              to="/forgot-password"
+              className="text-xs text-muted-foreground hover:text-foreground hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
           <Input
             id="password"
             type="password"
@@ -121,7 +138,7 @@ export function LoginPage() {
 
       {hardened ? (
         <p className="mt-5 text-center text-xs leading-relaxed text-muted-foreground">
-          Accounts are for organizers. Attendees never need one.
+          You don't need an account to reserve a seat.
         </p>
       ) : (
         <p className="mt-5 text-center text-xs leading-relaxed text-muted-foreground">

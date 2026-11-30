@@ -2,12 +2,16 @@ import type {
   Attendee,
   Event,
   EventInput,
+  EventSort,
   FieldErrors,
+  LabMessage,
+  MyRegistration,
   Organizer,
   Participant,
   SignupInput,
   TeamCounts,
   TeamId,
+  SortOrder,
 } from "./types"
 
 export class ApiError extends Error {
@@ -56,10 +60,19 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  listEvents: (includePast = false) =>
-    request<{ events: Event[] }>(
-      `/api/events${includePast ? "?includePast=true" : ""}`,
-    ),
+  listEvents: (
+    includePast = false,
+    sort?: { sort: EventSort; order: SortOrder },
+  ) => {
+    const params = new URLSearchParams()
+    if (includePast) params.set("includePast", "true")
+    if (sort) {
+      params.set("sort", sort.sort)
+      params.set("order", sort.order)
+    }
+    const query = params.toString()
+    return request<{ events: Event[] }>(`/api/events${query ? `?${query}` : ""}`)
+  },
 
   getEvent: (id: number) => request<{ event: Event }>(`/api/events/${id}`),
 
@@ -89,6 +102,41 @@ export const api = {
       "/api/auth/login",
       { method: "POST", body: JSON.stringify(input) },
     ),
+
+  forgotPassword: (email: string) =>
+    request<{ sent: boolean; message: string; digits: number }>(
+      "/api/auth/forgot-password",
+      { method: "POST", body: JSON.stringify({ email }) },
+    ),
+
+  resetPassword: (input: { email: string; code: string; password: string }) =>
+    request<{ reset: boolean }>("/api/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  updateProfile: (input: { id: number; name: string; email: string }) =>
+    request<{ organizer: Organizer }>("/api/account/profile", {
+      method: "PUT",
+      body: JSON.stringify(input),
+    }),
+
+  myRegistrations: () =>
+    request<{ registrations: MyRegistration[] }>("/api/account/registrations"),
+
+  createMailbox: () =>
+    request<{ address: string; key: string }>("/api/lab/mailboxes", {
+      method: "POST",
+    }),
+
+  mailbox: (key: string) =>
+    request<{ address: string; messages: LabMessage[]; domain: string }>(
+      "/api/lab/mailboxes/messages",
+      { headers: { "X-Mailbox-Key": key } },
+    ),
+
+  attendeesExportUrl: (id: number) =>
+    `/api/organizer/events/${id}/attendees/export?eventId=${id}&format=csv`,
 
   logout: () =>
     request<{ authenticated: boolean }>("/api/auth/logout", { method: "POST" }),

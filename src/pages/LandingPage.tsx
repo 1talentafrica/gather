@@ -48,6 +48,9 @@ function Stat({
 
 export function LandingPage() {
   const { organizer } = useSession()
+  const isOrganizer = organizer?.role === "organizer"
+  const home = organizer ? (isOrganizer ? "/organizer" : "/account") : "/signup"
+  const homeLabel = isOrganizer ? "Open your dashboard" : "Go to your account"
   const [events, setEvents] = useState<Event[] | null>(null)
 
   useEffect(() => {
@@ -107,8 +110,8 @@ export function LandingPage() {
               </Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
-              <Link to={organizer ? "/organizer" : "/signup"}>
-                {organizer ? "Open your dashboard" : "Become an organizer"}
+              <Link to={home}>
+                {organizer ? homeLabel : "Create an account"}
               </Link>
             </Button>
           </div>
@@ -172,12 +175,12 @@ export function LandingPage() {
             Hosting something soon?
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create an organizer account and publish your first event today.
+            Create an account and keep track of your seats. Organizer tools are switched on by the Gather team once your first event is approved.
           </p>
         </div>
         <Button asChild size="lg" className="shrink-0">
-          <Link to={organizer ? "/organizer" : "/signup"}>
-            {organizer ? "Open your dashboard" : "Become an organizer"}
+          <Link to={home}>
+            {organizer ? homeLabel : "Get started"}
             <ArrowRight className="h-4 w-4" />
           </Link>
         </Button>
