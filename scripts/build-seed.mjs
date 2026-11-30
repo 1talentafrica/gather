@@ -374,8 +374,11 @@ for (const event of events) {
   )
   for (let index = 0; index < wanted; index += 1) {
     const person = people[(event.id * 13 + index * 7) % people.length]
+    // The capacity trigger runs before the unique-email check, so a plain
+    // INSERT OR IGNORE still aborts on an already-full event. Guard the insert
+    // with the same capacity condition to keep this seed idempotent.
     lines.push(
-      `INSERT OR IGNORE INTO registrations (event_id, name, email) VALUES (${event.id}, ${sql(person.name)}, ${sql(person.email)});`,
+      `INSERT OR IGNORE INTO registrations (event_id, name, email)\nSELECT ${event.id}, ${sql(person.name)}, ${sql(person.email)}\nWHERE (SELECT COUNT(*) FROM registrations WHERE event_id = ${event.id}) < (SELECT capacity FROM events WHERE id = ${event.id});`,
     )
     registrationCount += 1
   }
