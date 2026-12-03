@@ -161,69 +161,72 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
   automation: {
     id: "automation",
     name: "Automation",
-    tagline: "Remove the manual steps. Spend nothing.",
+    tagline: "Make the product do the follow-up for you.",
     mission:
-      "You are the automation team. Your job is to make Gather run itself: checks on every change, scheduled maintenance, backups, and alerts when something breaks. Everything must work on free tiers — GitHub Actions, Cloudflare Cron Triggers, and the existing D1 database. No paid email, no paid monitoring, no credit card.",
+      "You are the automation team. Build the hands-off parts of Gather: a simple agent that helps an attendee find the right event in plain language and put it on their calendar, plus scheduled automations that keep organizers and attendees informed. Work inside the existing Hono + React + Cloudflare Workers + D1 app. Everything must run on free tiers — Cloudflare Workers AI's free allowance, Cron Triggers, and the existing D1 database. No paid LLM, email, calendar, or monitoring API, and no credit card.",
     color: "#047857",
     tint: "#e7f8f1",
     deliverables: [
       {
-        title: "Continuous integration",
+        title: "Ask Gather: natural-language event finder",
         detail:
-          "Add a GitHub Actions workflow that runs type checking, the test suite, and a production build on every pull request and on main. Cache dependencies to keep it fast.",
+          "Add a search box that accepts a normal sentence — \"free design events next week\", \"workshops with seats left this weekend\", \"something in Yaba on Friday evening\" — and turns it into filters for date range, category, location text, and seat availability. Use Workers AI's free allowance or a small deterministic parser; no paid LLM API and no external vector database. Every result must come from D1, with a one-line reason it matched.",
         acceptance:
-          "A failing type check or test blocks the pull request. A green run finishes in under five minutes.",
+          "Ten sample queries return the expected events; an impossible query returns a useful empty state; the endpoint is rate-limited, rejects prompt-injection attempts, and never returns attendee names or emails.",
       },
       {
-        title: "Scheduled D1 backup",
+        title: "Calendar handoff",
         detail:
-          "Export the D1 database on a schedule, encrypt or at least timestamp the file, and keep recent copies as GitHub Actions artifacts. Document how to restore one.",
+          "Add \"Add to calendar\" to event detail and to the agent's results. Generate a downloadable .ics file and a Google Calendar link. If the agent returns several events, let the attendee add the chosen ones to a single .ics. Handle time zones, escape the event text correctly, and do not use a paid calendar API.",
         acceptance:
-          "A restore from yesterday's artifact produces a working local database. Old artifacts expire automatically.",
+          "The file opens in Apple Calendar and Google Calendar at the correct local time; adding the same event twice does not create duplicate calendar entries.",
       },
       {
-        title: "Maintenance cron",
+        title: "Organizer reminder schedules",
         detail:
-          "Use a Cloudflare Cron Trigger to expire old sessions, clean stale rate-limit rows, and archive events that have finished. Make every job idempotent.",
+          "Let an organizer choose reminders per event — for example 7 days, 24 hours, and 1 hour before. Store the schedule in D1. A Cloudflare Cron Trigger runs every few minutes, claims due reminders, sends each one to the event's registrants through the existing outbox/lab mail catcher or a free webhook, and marks it sent.",
         acceptance:
-          "Running the job twice changes nothing the second time. A failed run is visible in the logs.",
+          "Each registrant gets exactly one copy of each reminder; a re-run sends nothing twice; a failed send is retried and visible; an organizer can turn reminders off.",
       },
       {
-        title: "Uptime and smoke checks",
+        title: "Automatic confirmations and follow-ups",
         detail:
-          "A scheduled workflow calls the health and public events endpoints every 15 minutes. On failure it opens or updates a single GitHub issue with the response and timestamp.",
+          "Queue a confirmation message when someone registers, with the event details and the calendar link. Optionally queue a short follow-up after the event. Use the existing outbox/lab mail catcher or a free webhook; do not add a paid email provider.",
         acceptance:
-          "A deliberately broken endpoint creates one issue, not one per check. Recovery closes or comments on it.",
+          "A registration produces one confirmation with correct details; registering the same email twice does not send a second confirmation; a follow-up is only sent when the organizer enables it.",
       },
       {
-        title: "Weekly digest",
+        title: "Organizer weekly digest",
         detail:
-          "Compute the week's numbers (new events, registrations, seats filled, team sign-ups) and post them to a free Discord or Slack webhook. No paid email provider.",
+          "Every Monday, compute new registrations, seats filled, upcoming events, and any reminders that failed, then send one short digest to each organizer through the outbox or a free webhook.",
         acceptance:
-          "The message is readable, links to the app, and does not post twice for the same week.",
+          "The numbers match the organizer dashboard; each organizer receives one digest per week; re-running the job does not post a duplicate.",
       },
       {
-        title: "One-command demo reset",
+        title: "Agent guardrails and evaluation",
         detail:
-          "Make it trivial to rebuild local data for a demo: reset local D1, apply migrations, seed, and start the app. Script it and document it.",
+          "Build a small evaluation set for the natural-language agent: normal queries, ambiguous queries, empty results, prompt-injection attempts, and requests for attendee data. Record pass/fail and the free-tier budget (requests, CPU, AI neurons) in the pull request.",
         acceptance:
-          "A new contributor can go from clone to working demo with two commands.",
+          "At least 15 cases are checked automatically; injection attempts fail safely; the agent never exposes PII or invents an event that is not in D1.",
       },
     ],
     rules: [
-      "Free tiers only. If it needs a credit card, it is out of scope.",
-      "Secrets belong in GitHub Actions secrets or Cloudflare secrets — never in the repo, logs, or screenshots.",
-      "Scheduled jobs must be idempotent and must not double-post, double-charge, or double-delete.",
-      "Every workflow needs a timeout and a clear failure message.",
-      "Do not run destructive jobs against production without an explicit, documented guard.",
-      "Keep the total runtime and storage inside the free allowance and say what the limits are.",
+      "Free tiers only. If it needs a credit card or a paid LLM/email/calendar service, it is out of scope.",
+      "Never invent an event. Every event the agent returns must be read from D1.",
+      "Never expose attendee names, emails, reset codes, or session data to the agent, its logs, or a public endpoint.",
+      "Every scheduled job must be idempotent: claim work, record what was sent, and make a retry a no-op.",
+      "A reminder or confirmation must go out at most once per recipient. Test the double-run case.",
+      "Put secrets in Cloudflare secrets or GitHub Actions secrets — never in the repo, logs, or screenshots.",
+      "Keep the existing stack and structure. Do not add a second database, a separate service, or a paid third-party platform.",
+      "Document the free-tier limits the solution depends on and what happens when they are reached.",
     ],
     judged: [
-      "Does it actually run unattended? Show the run history.",
-      "Reliability: timeouts, retries, and duplicate protection.",
-      "Observability: can a teammate tell what happened and why?",
+      "Does the agent actually help someone find an event in one sentence, without a list of filters?",
+      "Accuracy: correct dates, categories, and availability; no invented events; a useful empty state.",
+      "Reliability: reminders and confirmations are sent once, retries are safe, and failures are visible.",
+      "Privacy: no attendee data leaks through the agent, logs, or a public route.",
       "Cost: zero, with the free-tier limits stated.",
-      "Documentation a non-automation engineer can follow.",
+      "UX: the automation is visible in the product and easy for an organizer to turn on or off.",
     ],
   },
 
