@@ -161,141 +161,146 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
   automation: {
     id: "automation",
     name: "Automation",
-    tagline: "Make the product do the follow-up for you.",
+    tagline: "Trigger → steps → result. Let the workflow do the follow-up.",
     mission:
-      "You are the automation team. Build the hands-off parts of Gather: a simple agent that helps an attendee find the right event in plain language and put it on their calendar, plus scheduled automations that keep organizers and attendees informed. Work inside the existing Hono + React + Cloudflare Workers + D1 app. Everything must run on free tiers — Cloudflare Workers AI's free allowance, Cron Triggers, and the existing D1 database. No paid LLM, email, calendar, or monitoring API, and no credit card.",
+      "This team builds directly on the AI Automation class. Start with a workflow map — trigger, steps, result — and use AI only where a person would otherwise read, sort, write, or decide. Build two things for Gather: a simple assistant that helps an attendee find the right event in plain language and put it on their calendar, and organizer automations that send the right reminder at the right time. You can wire it no-code in n8n, Make, or Zapier against the app's API, or build it inside the app if you code. Use the free tools and free tiers from the class; no paid plan and no credit card.",
     color: "#047857",
     tint: "#e7f8f1",
     deliverables: [
       {
-        title: "Ask Gather: natural-language event finder",
+        title: "Workflow map (start here)",
         detail:
-          "Add a search box that accepts a normal sentence — \"free design events next week\", \"workshops with seats left this weekend\", \"something in Yaba on Friday evening\" — and turns it into filters for date range, category, location text, and seat availability. Use Workers AI's free allowance or a small deterministic parser; no paid LLM API and no external vector database. Every result must come from D1, with a one-line reason it matched.",
+          "Before touching a tool, map each automation the way the class showed: the trigger, every step in order, the decision points where AI fits, the apps or API calls involved, and the result. One page per workflow, in plain language. This is the document you will use to build, test, and explain the work.",
         acceptance:
-          "Ten sample queries return the expected events; an impossible query returns a useful empty state; the endpoint is rate-limited, rejects prompt-injection attempts, and never returns attendee names or emails.",
+          "A non-technical teammate can read the map and say what starts the workflow, what happens next, and what 'done' looks like without asking a question.",
       },
       {
-        title: "Calendar handoff",
+        title: "Ask Gather: find an event in plain language",
         detail:
-          "Add \"Add to calendar\" to event detail and to the agent's results. Generate a downloadable .ics file and a Google Calendar link. If the agent returns several events, let the attendee add the chosen ones to a single .ics. Handle time zones, escape the event text correctly, and do not use a paid calendar API.",
+          "Build a simple chat or search box where an attendee types a normal sentence — \"free design events next week\", \"workshops with seats left this weekend\", \"something in Yaba on Friday evening\". The workflow turns that into filters (date range, category, location, seats left), calls the app's event API or D1, and returns matching events with a one-line reason. Use a free LLM step (Workers AI, Google AI Studio, or a free chatbot API) or simple keyword parsing. Every result must come from the app; the model never invents an event.",
         acceptance:
-          "The file opens in Apple Calendar and Google Calendar at the correct local time; adding the same event twice does not create duplicate calendar entries.",
+          "Ten sample sentences return the expected events; an impossible request gets a useful empty state; the flow never returns attendee names, emails, or an event that is not in the database.",
       },
       {
-        title: "Organizer reminder schedules",
+        title: "Add to calendar",
         detail:
-          "Let an organizer choose reminders per event — for example 7 days, 24 hours, and 1 hour before. Store the schedule in D1. A Cloudflare Cron Trigger runs every few minutes, claims due reminders, sends each one to the event's registrants through the existing outbox/lab mail catcher or a free webhook, and marks it sent.",
+          "Add an \"Add to calendar\" step to the event page and to the assistant's results. Generate a downloadable .ics file and a Google Calendar link. If the assistant returns several events, let the attendee choose and put the chosen ones in one .ics. Handle time zones and escape the event text. No paid calendar API.",
         acceptance:
-          "Each registrant gets exactly one copy of each reminder; a re-run sends nothing twice; a failed send is retried and visible; an organizer can turn reminders off.",
+          "The file opens in Apple Calendar and Google Calendar at the correct local time; adding the same event twice does not create a duplicate entry.",
       },
       {
-        title: "Automatic confirmations and follow-ups",
+        title: "Organizer reminder workflow",
         detail:
-          "Queue a confirmation message when someone registers, with the event details and the calendar link. Optionally queue a short follow-up after the event. Use the existing outbox/lab mail catcher or a free webhook; do not add a paid email provider.",
+          "Let an organizer choose reminders for an event — for example 7 days, 24 hours, and 1 hour before. Store the schedule. Use a schedule trigger in n8n, Make, or Zapier (or Cloudflare Cron if you build in the app) to find due reminders, send each one to the event's registrants through the existing outbox/lab mail catcher or a free webhook, and record that it was sent.",
         acceptance:
-          "A registration produces one confirmation with correct details; registering the same email twice does not send a second confirmation; a follow-up is only sent when the organizer enables it.",
+          "Each registrant gets exactly one copy of each reminder; running the workflow twice sends nothing twice; a failed send is retried and visible; the organizer can turn reminders off.",
       },
       {
-        title: "Organizer weekly digest",
+        title: "Registration confirmation and follow-up",
         detail:
-          "Every Monday, compute new registrations, seats filled, upcoming events, and any reminders that failed, then send one short digest to each organizer through the outbox or a free webhook.",
+          "When someone registers, send one confirmation with the event details and the calendar link. After the event, optionally send a short thank-you or follow-up. This is the class's lead follow-up pattern: a form submission is the trigger, the message is the result. Use the lab outbox or a free webhook; do not add a paid email provider.",
         acceptance:
-          "The numbers match the organizer dashboard; each organizer receives one digest per week; re-running the job does not post a duplicate.",
+          "A registration produces one confirmation with the right details; the same email registered twice does not get a second confirmation; the follow-up only runs when the organizer enables it.",
       },
       {
-        title: "Agent guardrails and evaluation",
+        title: "Runbook and real-data test",
         detail:
-          "Build a small evaluation set for the natural-language agent: normal queries, ambiguous queries, empty results, prompt-injection attempts, and requests for attendee data. Record pass/fail and the free-tier budget (requests, CPU, AI neurons) in the pull request.",
+          "Write a one-page runbook: how to start the workflow, where the credentials live, what the free-tier limits are, how to retry a failed run, and how to turn it off. Test with real data from the app (your own test accounts), not only a happy-path mock. Include a three-minute demo script for judging.",
         acceptance:
-          "At least 15 cases are checked automatically; injection attempts fail safely; the agent never exposes PII or invents an event that is not in D1.",
+          "A teammate can run and stop the workflow from the runbook alone; the test covers a normal run, an empty result, a duplicate run, and a forced failure with a visible retry.",
       },
     ],
     rules: [
-      "Free tiers only. If it needs a credit card or a paid LLM/email/calendar service, it is out of scope.",
-      "Never invent an event. Every event the agent returns must be read from D1.",
-      "Never expose attendee names, emails, reset codes, or session data to the agent, its logs, or a public endpoint.",
-      "Every scheduled job must be idempotent: claim work, record what was sent, and make a retry a no-op.",
-      "A reminder or confirmation must go out at most once per recipient. Test the double-run case.",
-      "Put secrets in Cloudflare secrets or GitHub Actions secrets — never in the repo, logs, or screenshots.",
-      "Keep the existing stack and structure. Do not add a second database, a separate service, or a paid third-party platform.",
-      "Document the free-tier limits the solution depends on and what happens when they are reached.",
+      "Start with the workflow map. Do not start with a tool. If you cannot explain the trigger, steps, and result in plain language, the automation is not ready to build.",
+      "Use the free tools and free tiers from the class — n8n, Make, Zapier, Google AI Studio, the free chatbots, Workers AI, and the lab outbox. If it needs a paid plan or a credit card, it is out of scope.",
+      "Ship one complete workflow before starting a second. A small automation that runs every time beats five half-built ones.",
+      "Never invent an event. Every event the assistant returns must be read from the app's API or D1.",
+      "Never expose attendee names, emails, reset codes, or session data to the model, the logs, or a public route.",
+      "Every scheduled run must be safe to repeat: claim the work, record what was sent, and make a retry a no-op.",
+      "A reminder or confirmation goes to each person at most once. Test the double-run case.",
+      "Keep the app's stack and structure. Integrate through its API or a webhook; do not replace the app with another service.",
+      "Put credentials in n8n/Make/Zapier credentials or Cloudflare secrets — never in the repo, logs, or screenshots.",
     ],
     judged: [
-      "Does the agent actually help someone find an event in one sentence, without a list of filters?",
-      "Accuracy: correct dates, categories, and availability; no invented events; a useful empty state.",
-      "Reliability: reminders and confirmations are sent once, retries are safe, and failures are visible.",
-      "Privacy: no attendee data leaks through the agent, logs, or a public route.",
-      "Cost: zero, with the free-tier limits stated.",
-      "UX: the automation is visible in the product and easy for an organizer to turn on or off.",
+      "Does the workflow map make sense to someone who was in the class but is not a developer?",
+      "Does the assistant find the right event from one plain sentence, without a list of filters?",
+      "Does the reminder arrive once, at the right time, with the right event details?",
+      "Reliability: a duplicate run, a failed send, and an empty result all behave sensibly.",
+      "Privacy: no attendee data leaks through the model, logs, or a public route.",
+      "Cost: zero, with the free-tier limits written down.",
+      "Demo: can you show the trigger firing and the result landing in under three minutes?",
     ],
   },
 
   creatives: {
     id: "creatives",
     name: "Creatives",
-    tagline: "Make people stop scrolling and show up.",
+    tagline: "Describe, direct, ship. Make people stop scrolling.",
     mission:
-      "You are the creative team. Gather needs a coherent look, a launch campaign, and materials for the day itself. Everything you make should feel like one brand, work on a phone, and tell the truth about the event. You own the words and the visuals, not the product code.",
+      "This team builds directly on the AI-Native Creation class. Use the free tools you were shown — Gemini and Nano Banana, ChatGPT and GPT Image, Google Flow/Veo, Kling, Suno, CapCut, Google AI Studio — to make the campaign and event materials. You are the director: describe what you want, judge the draft, and keep directing until it is good. You do not need to draw or edit by hand. Keep one character and one visual language across everything, label realistic AI, and use story over spectacle.",
     color: "#a21caf",
     tint: "#fbeaff",
     deliverables: [
       {
-        title: "Brand kit",
+        title: "Brand kit and one mascot",
         detail:
-          "Logo lockups (light, dark, mark-only), colour palette with hex values, type scale, spacing rules, and a short do/don't sheet. Build on the product's existing indigo identity rather than replacing it.",
+          "Build on Gather's existing indigo identity: logo lockups, colour palette with hex values, type scale, and a short do/don't sheet. Then create one original Gather mascot or host character with a character sheet — front, side, 3/4, back, and two face close-ups on a plain background — using Nano Banana in Gemini or GPT Image in ChatGPT. The same face must appear in every asset.",
         acceptance:
-          "A teammate can make a new asset without asking which font, colour, or logo to use.",
+          "A teammate can make a new asset without asking which font, colour, or logo to use; the character sheet and every campaign image show the same character.",
       },
       {
-        title: "Event poster system",
+        title: "Event poster and thumbnail system",
         detail:
-          "Three templates — square feed, 9:16 story, and A4 print — plus one fully filled example for Hackathon Opening Night. Keep the title, date, venue, and QR code in fixed safe zones.",
+          "Three templates — square feed, 9:16 story, and A4 print — plus one filled example for Hackathon Opening Night. Use AI images for the hero visual and set the title, date, venue, and QR code in fixed safe zones. Make a YouTube/TikTok thumbnail version too: one face, three words, big contrast.",
         acceptance:
-          "All three sizes are exported at print/screen resolution with editable source files.",
+          "All sizes are exported at screen/print resolution with editable source files; the text is readable at thumbnail size and nothing important is cropped.",
       },
       {
-        title: "Social launch kit",
+        title: "Launch kit and landing copy",
         detail:
-          "A five-post carousel, three story frames, profile banner, and captions with hashtags. Cover what the hackathon is, the four teams, the schedule, and the call to register.",
+          "A five-post carousel, three story frames, a profile banner, and captions with hashtags. Write three headline options, a subhead, and button microcopy for the landing page. Cover what the hackathon is, the four teams, the schedule, and the call to register. Keep the same character and visual language across the set.",
         acceptance:
-          "The set reads as one campaign, fits each platform's crop, and includes alt text for every image.",
-      },
-      {
-        title: "Landing page copy",
-        detail:
-          "Write three headline options, a subhead, button microcopy, and a short 'what you'll do' section for the four teams. Give the developer one recommended option.",
-        acceptance:
-          "The copy fits the existing layout, avoids hype, and says what happens next.",
+          "The set reads as one campaign, fits each platform's crop, includes alt text for every image, and the recommended landing copy fits the existing layout.",
       },
       {
         title: "30–45 second promo",
         detail:
-          "A phone-first vertical video with captions, licensed or original music, and a clear end card. Show the app, the room, and the four teams — not stock footage of people high-fiving.",
+          "Make a phone-first vertical video with the class workflow: script it with a free chatbot, build a character sheet, generate stills in Gemini/Nano Banana, animate the best shots in Google Flow/Veo or Kling, add sound and music, and edit in CapCut. Add captions, a clear end card, and an AI label. Story beats spectacle — do not use stock footage of people high-fiving.",
         acceptance:
-          "It is watchable with sound off, has a legible end card, and every asset is licensed for use.",
+          "It is watchable with sound off, the character stays consistent, the end card is legible, and every asset and music track is licensed for use.",
+      },
+      {
+        title: "One short skit or product ad",
+        detail:
+          "Use the class's 60-second skit recipe or the real-business ad recipe: pick an idea, write the script, make 8–10 first frames, generate 3–5 takes per shot, add voice and sound, and cut on movement in CapCut. It can promote the hackathon or a real Abuja shop. Keep it short, funny or useful, and honest about what the product does.",
+        acceptance:
+          "A finished 30–60 second cut exists with a hook in the first three seconds, a clear ending, and no real person's face or voice without written consent.",
       },
       {
         title: "On-site and follow-up pack",
         detail:
-          "Welcome signage, wayfinding, team table signs, name-badge template, a shot list for the photographer, and a thank-you post. Include a simple consent note for photos.",
+          "Welcome signage, wayfinding, team table signs, a name-badge template, a shot list for the photographer, a consent note for photos, and a thank-you post. Include the AI-label and credit line where it applies.",
         acceptance:
-          "Files are print-ready, the shot list is time-boxed, and the consent note is plain English.",
+          "Files are print-ready, the shot list is time-boxed, the consent note is plain English, and the credits/licences are listed in one place.",
       },
     ],
     rules: [
-      "Use original work or assets with a clear licence. Record the source and licence for every third-party asset.",
-      "Design mobile-first. Check every asset at 100% zoom and at thumbnail size.",
-      "Meet WCAG AA contrast for text over colour and images.",
-      "No fake testimonials, fake attendee numbers, or claims the product cannot support.",
-      "Export at the right size and keep editable source files in the shared drive.",
+      "Use the free tools and free tiers from the class: Gemini/Nano Banana, ChatGPT/GPT Image, Google Flow/Veo, Kling, Suno, CapCut, Google AI Studio. Do not buy a subscription to finish the work.",
+      "Work the class loop: Describe, Direct, Ship. Do not accept the first draft; edit one thing at a time instead of re-rolling everything.",
+      "Keep one character sheet and reuse the same description in every prompt. Consistency is the skill.",
+      "Label realistic AI. No real person's face or voice, no celebrities or politicians, without written consent.",
+      "Use original work or assets with a clear licence. Record the source and licence for every third-party image, sound, and music track.",
+      "No mass-produced AI slop. A real voice, your own script, and a clear niche are what survive moderation and build an audience.",
+      "Design mobile-first. Check every asset at thumbnail size, with sound off, and meet WCAG AA contrast.",
       "Names, spellings, dates, and venues must match the app exactly.",
     ],
     judged: [
+      "Story beats spectacle: does the piece make someone feel something or want to show up?",
       "Clarity: a stranger understands the event in three seconds.",
-      "Craft: typography, spacing, image quality, and consistency.",
-      "Channel fit: each asset looks native where it will be posted.",
-      "Originality: distinctive without being confusing.",
-      "Practicality: files are organised, editable, and ready to publish.",
+      "Craft: consistent character, camera, sound, edit, and typography.",
+      "Channel fit: each asset looks native where it will be posted and works with sound off.",
+      "Originality: a distinct point of view, ideally rooted in Abuja or Nigerian culture.",
+      "Practicality: files are organised, editable, correctly exported, and ready to publish.",
     ],
   },
 }
