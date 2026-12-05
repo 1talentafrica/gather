@@ -1,6 +1,7 @@
 import {
   CheckCircle2,
   Code2,
+  ExternalLink,
   Loader2,
   Palette,
   ShieldCheck,
@@ -11,6 +12,7 @@ import {
 import { useEffect, useState, type FormEvent } from "react"
 
 import { HACKATHON_BRIEFS, TEAM_ORDER } from "@shared/briefs"
+import type { BriefLink } from "@shared/types"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -32,6 +34,27 @@ const TEAM_ICONS: Record<TeamId, LucideIcon> = {
   security: ShieldCheck,
   automation: Workflow,
   creatives: Palette,
+}
+
+function LinkChips({ links }: { links?: BriefLink[] }) {
+  if (!links || links.length === 0) return null
+
+  return (
+    <div className="mt-2 flex flex-wrap gap-1.5">
+      {links.map((link) => (
+        <a
+          key={`${link.label}-${link.href}`}
+          href={link.href}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 rounded-full border bg-background px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
+        >
+          {link.label}
+          <ExternalLink className="h-3 w-3" />
+        </a>
+      ))}
+    </div>
+  )
 }
 
 export function TeamBriefDialog() {
@@ -183,6 +206,7 @@ export function TeamBriefDialog() {
                             {item.acceptance}
                           </span>
                         </p>
+                        <LinkChips links={item.links} />
                       </div>
                     </div>
                   </div>
@@ -225,6 +249,30 @@ export function TeamBriefDialog() {
                     </li>
                   ))}
                 </ul>
+              </div>
+            </section>
+
+            <section>
+              <h3 className="text-sm font-semibold tracking-tight">FAQ</h3>
+              <div className="mt-3 space-y-2">
+                <div className="rounded-lg border bg-card p-4">
+                  <p className="text-sm font-medium">Tools for this brief</p>
+                  <LinkChips links={brief.tools} />
+                </div>
+                {brief.faqs.map((faq) => (
+                  <details
+                    key={faq.question}
+                    className="rounded-lg border bg-card p-4"
+                  >
+                    <summary className="cursor-pointer text-sm font-medium marker:text-muted-foreground">
+                      {faq.question}
+                    </summary>
+                    <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                      {faq.answer}
+                    </p>
+                    <LinkChips links={faq.links} />
+                  </details>
+                ))}
               </div>
             </section>
 

@@ -110,6 +110,17 @@ export interface FieldErrors {
   [field: string]: string
 }
 
+export interface BriefLink {
+  label: string
+  href: string
+}
+
+export interface BriefFaq {
+  question: string
+  answer: string
+  links?: BriefLink[]
+}
+
 export interface HackathonBrief {
   id: TeamId
   name: string
@@ -117,10 +128,13 @@ export interface HackathonBrief {
   mission: string
   color: string
   tint: string
+  tools: BriefLink[]
+  faqs: BriefFaq[]
   deliverables: Array<{
     title: string
     detail: string
     acceptance: string
+    links?: BriefLink[]
   }>
   rules: string[]
   judged: string[]

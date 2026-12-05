@@ -1,4 +1,137 @@
-import type { HackathonBrief, TeamId } from "./types"
+import type { BriefFaq, BriefLink, HackathonBrief, TeamId } from "./types"
+
+/** Shared links, declared once so every brief points at the same place. */
+const LINK = {
+  repo: { label: "Gather repo", href: "https://github.com/1talentafrica/gather" },
+  localSetup: {
+    label: "Local setup (README)",
+    href: "https://github.com/1talentafrica/gather#local-development",
+  },
+  live: { label: "Live app", href: "https://gather.joshuaokechukwu001.workers.dev" },
+  inbox: {
+    label: "/inbox",
+    href: "https://gather.joshuaokechukwu001.workers.dev/inbox",
+  },
+  opencode: {
+    label: "OpenCode setup guide",
+    href: "https://drive.google.com/file/d/1Mg3WRuPJNJmw20Dsk7SKlsaXALz4cqgG/view?usp=sharing",
+  },
+  demoLogin: {
+    label: "Demo organizer login",
+    href: "https://gather.joshuaokechukwu001.workers.dev/login",
+  },
+  branches: {
+    label: "Git branch basics",
+    href: "https://docs.github.com/en/get-started/using-git/about-git",
+  },
+  hono: { label: "Hono docs", href: "https://hono.dev/docs/" },
+  workers: {
+    label: "Cloudflare Workers",
+    href: "https://developers.cloudflare.com/workers/",
+  },
+  d1: { label: "Cloudflare D1", href: "https://developers.cloudflare.com/d1/" },
+  d1Migrations: {
+    label: "D1 migrations",
+    href: "https://developers.cloudflare.com/d1/reference/migrations/",
+  },
+  react: { label: "React", href: "https://react.dev/learn" },
+  tailwind: { label: "Tailwind CSS", href: "https://tailwindcss.com/docs" },
+  shadcn: { label: "shadcn/ui", href: "https://ui.shadcn.com/docs" },
+  ical: { label: "iCalendar", href: "https://icalendar.org/" },
+  googleCalendar: {
+    label: "Google Calendar links",
+    href: "https://support.google.com/calendar/answer/41207",
+  },
+  webCrypto: {
+    label: "Web Crypto API",
+    href: "https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API",
+  },
+  csvInjection: {
+    label: "OWASP CSV injection",
+    href: "https://owasp.org/www-community/attacks/CSV_Injection",
+  },
+  wcag: {
+    label: "WCAG 2.2 quick reference",
+    href: "https://www.w3.org/WAI/WCAG22/quickref/",
+  },
+  owaspWstg: {
+    label: "OWASP WSTG",
+    href: "https://owasp.org/www-project-web-security-testing-guide/",
+  },
+  owaspApi: {
+    label: "OWASP API Top 10",
+    href: "https://owasp.org/API-Security/editions/2023/en/0x11-t10/",
+  },
+  cvss: {
+    label: "CVSS 3.1 calculator",
+    href: "https://www.first.org/cvss/calculator/3.1",
+  },
+  burp: {
+    label: "Burp Suite Community",
+    href: "https://portswigger.net/burp/communitydownload",
+  },
+  zap: { label: "OWASP ZAP", href: "https://www.zaproxy.org/download/" },
+  curl: { label: "curl docs", href: "https://curl.se/docs/" },
+  postman: { label: "Postman", href: "https://www.postman.com/downloads/" },
+  devtools: {
+    label: "Chrome DevTools",
+    href: "https://developer.chrome.com/docs/devtools/",
+  },
+  stride: {
+    label: "STRIDE threat model",
+    href: "https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats",
+  },
+  n8n: { label: "n8n docs", href: "https://docs.n8n.io/" },
+  make: { label: "Make help", href: "https://www.make.com/en/help" },
+  zapier: { label: "Zapier help", href: "https://help.zapier.com/hc/en-us" },
+  aiStudio: { label: "Google AI Studio", href: "https://aistudio.google.com/" },
+  workersAi: {
+    label: "Cloudflare Workers AI",
+    href: "https://developers.cloudflare.com/workers-ai/",
+  },
+  cron: {
+    label: "Cloudflare Cron Triggers",
+    href: "https://developers.cloudflare.com/workers/configuration/cron-triggers/",
+  },
+  webhook: { label: "webhook.site", href: "https://webhook.site/" },
+  claude: { label: "Claude", href: "https://claude.ai/" },
+  gemini: { label: "Gemini", href: "https://gemini.google.com/" },
+  chatgpt: { label: "ChatGPT", href: "https://chatgpt.com/" },
+  flow: { label: "Google Flow", href: "https://labs.google/flow" },
+  kling: { label: "Kling", href: "https://klingai.com/" },
+  suno: { label: "Suno", href: "https://suno.com/" },
+  capcut: { label: "CapCut", href: "https://www.capcut.com/" },
+  canva: { label: "Canva", href: "https://www.canva.com/" },
+  mixkit: { label: "Mixkit (free music/SFX)", href: "https://mixkit.co/" },
+  youtubeAi: {
+    label: "YouTube AI disclosure",
+    href: "https://support.google.com/youtube/answer/14328491",
+  },
+} satisfies Record<string, BriefLink>
+
+function commonFaqs(extra: BriefFaq[] = []): BriefFaq[] {
+  return [
+    {
+      question: "How do I set up the repo and run it locally?",
+      answer:
+        "Clone the repo, run `npm install`, then `npm run dev`. That applies the local D1 migrations and seed, starts the API on :8788 and the UI on :5173. You need Node.js 20 or newer. If your task does not touch code, use the live app instead.",
+      links: [LINK.repo, LINK.localSetup, LINK.live],
+    },
+    {
+      question: "What is `/inbox` and when should I use it?",
+      answer:
+        "It is the lab mail catcher. Open `/inbox` in your browser to get a disposable `@inbox.gather.lab` address for that browser. It shows only mail sent to that address. Use it for password-reset codes and test messages for accounts you create. It is test infrastructure, not a target — do not try to read another tester's mailbox.",
+      links: [LINK.inbox],
+    },
+    {
+      question: "What do I need before I start?",
+      answer:
+        "An AI coding agent is recommended: set up OpenCode with the guide below. You also need a GitHub account with access to the repo, Node.js 20+ if you run it locally, a browser, and free accounts for the tools in this brief. Nothing here needs a paid plan or a credit card. For the lab, sign in with the demo organizer account `organizer@gather.local` / `organizer`.",
+      links: [LINK.opencode, LINK.repo, LINK.demoLogin],
+    },
+    ...extra,
+  ]
+}
 
 /**
  * The four hackathon briefs. Kept as data so the server and the modal render
@@ -13,6 +146,30 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
       "You are the product engineering team contracted to take Gather from a clean demo to a product that survives a real event. Work in the existing Hono + React + Cloudflare Workers + D1 codebase. Improve what is there; do not replace the core stack or restructure the project. Every feature must run on the free tier and must not weaken the safety rules that remain in place.",
     color: "#5b5bd6",
     tint: "#eef0ff",
+    tools: [
+      LINK.hono,
+      LINK.workers,
+      LINK.d1,
+      LINK.react,
+      LINK.tailwind,
+      LINK.shadcn,
+      LINK.ical,
+      LINK.branches,
+    ],
+    faqs: commonFaqs([
+      {
+        question: "Which branch do I work on?",
+        answer:
+          "Create `team/devs` from `master` before your first change. Commit there in small steps, push only that branch, and open a pull request into `master`. Do not commit directly to `master`.",
+        links: [LINK.repo, LINK.branches],
+      },
+      {
+        question: "How do I know my work is ready?",
+        answer:
+          "Run `npm run check` before you push. It runs the type check, the tests, and the production build. A feature with no test or no manual verification is not done.",
+        links: [LINK.localSetup],
+      },
+    ]),
     deliverables: [
       {
         title: "UI and UX polish pass",
@@ -20,6 +177,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Audit every screen on phone and desktop. Improve layout, spacing, contrast, focus states, loading/empty/error states, form feedback, and the flow between pages. Fix the UI bugs already in the handover: the event form discards unsaved work when the dialog is dismissed, the attendee dialog can show stale data, and some auth error messages are not linked to their inputs. Find the rest yourself.",
         acceptance:
           "No horizontal scrolling at 320px; every control is keyboard reachable with a visible focus ring; every async view has a loading, empty, and error state; before/after screenshots are in the pull request.",
+        links: [LINK.tailwind, LINK.shadcn, LINK.wcag],
       },
       {
         title: "Waitlist with automatic promotion",
@@ -27,6 +185,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "When an event is full, capture people on a waitlist. When a seat is released, promote the next person in line and show them a confirmation. The organizer can see the queue.",
         acceptance:
           "An event can never be over capacity. Promotion is atomic, first-in-first-out, and visible on the event page.",
+        links: [LINK.d1, LINK.d1Migrations],
       },
       {
         title: "Self-service cancellation",
@@ -34,6 +193,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Give every registration a private, signed cancellation link. Opening it releases the seat without an account and without exposing anyone else's details.",
         acceptance:
           "A valid link frees exactly one seat; an invalid or already-used link changes nothing and explains why.",
+        links: [LINK.webCrypto, LINK.hono],
       },
       {
         title: "Add to calendar",
@@ -41,6 +201,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Add a downloadable .ics file and a Google Calendar link to each event. Handle time zones correctly and escape the event text.",
         acceptance:
           "The downloaded file opens in Apple Calendar and Google Calendar at the correct local time.",
+        links: [LINK.ical, LINK.googleCalendar],
       },
       {
         title: "Organizer analytics",
@@ -48,6 +209,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Build a small analytics view per event: registrations over time, fill rate, seats left, and a comparison against the organizer's other events. Use D1 queries, not a paid analytics service.",
         acceptance:
           "Numbers match the attendee list, load in under two seconds, and are scoped to the signed-in organizer.",
+        links: [LINK.d1],
       },
       {
         title: "Attendee CSV export",
@@ -55,6 +217,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Let an organizer export one event's attendee list as CSV. Protect against spreadsheet formula injection and keep the export scoped to their own event.",
         acceptance:
           "A different organizer cannot export the list. Cells beginning with =, +, - or @ are neutralised.",
+        links: [LINK.csvInjection],
       },
       {
         title: "Drafts and duplication",
@@ -62,6 +225,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Add a draft/published state to events and a one-click duplicate action. Drafts never appear publicly and never accept registrations.",
         acceptance:
           "Drafts stay private, publishing is reversible, and a duplicate starts as a draft with no registrations.",
+        links: [LINK.d1Migrations],
       },
     ],
     rules: [
@@ -94,6 +258,35 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
       "Statement of work. AIMeetAbuja (the Client) engages your team (the Tester) to carry out an authorised vulnerability assessment and penetration test (VAPT) of the Gather event platform and its REST API before it handles real attendee data. This brief is your authorisation to test — stay inside the scope and rules of engagement below, and treat the named URL and its /api endpoints as the only in-scope targets. The engagement is grey-box: you are issued the demo organiser login and may register your own attendee and organiser accounts. This build runs with reduced controls for the exercise, so assume no safeguard is present until you have verified it by trying to bypass it. Follow the OWASP Web Security Testing Guide and the OWASP API Security Top 10 (2023), rate every finding with CVSS v3.1, and report both what fails and what holds.",
     color: "#c2410c",
     tint: "#fff2e8",
+    tools: [
+      LINK.owaspWstg,
+      LINK.owaspApi,
+      LINK.cvss,
+      LINK.burp,
+      LINK.zap,
+      LINK.curl,
+      LINK.postman,
+      LINK.devtools,
+    ],
+    faqs: commonFaqs([
+      {
+        question: "How do I get into the app?",
+        answer:
+          "Use the issued demo organizer account `organizer@gather.local` / `organizer`, or create your own attendee and organizer accounts. The lab build intentionally runs with weaker protections. Do not use real personal data.",
+        links: [LINK.demoLogin, LINK.live],
+      },
+      {
+        question: "What is out of scope?",
+        answer:
+          "Cloudflare itself, DNS, third-party services, denial-of-service, volumetric flooding, spam, social engineering, and any real person's data are out of scope. `/inbox` is a test tool, not a target.",
+        links: [LINK.inbox],
+      },
+      {
+        question: "Where do I send a critical finding?",
+        answer:
+          "Stop testing and notify the organizer privately. Do not post it publicly, and do not access, change, or exfiltrate data to prove it. A critical finding needs a private channel, not a public demo.",
+      },
+    ]),
     deliverables: [
       {
         title: "Scope confirmation and threat model",
@@ -101,6 +294,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Before any active testing, confirm the in-scope targets in writing and produce a lightweight threat model (assets, actors, trust boundaries, data flows) using STRIDE. Baseline the surface: the public site, the organiser console, authentication and session management, every route under /api, and the D1 data store behind it.",
         acceptance:
           "Scope is confirmed in writing before the first active request; each trust boundary lists at least one threat and the control expected to mitigate it.",
+        links: [LINK.owaspWstg, LINK.stride, LINK.owaspApi],
       },
       {
         title: "Test execution across trust levels",
@@ -108,6 +302,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Execute the test plan as an anonymous user, an attendee, and an organiser. Cover authentication, session management, access control (object- and function-level), injection, input validation, business-logic abuse, and information disclosure, mapped to OWASP WSTG and the API Security Top 10.",
         acceptance:
           "Every test category has a recorded result — pass or fail — backed by request/response evidence, and coverage includes every documented API route.",
+        links: [LINK.owaspWstg, LINK.owaspApi],
       },
       {
         title: "Access-control matrix",
@@ -115,6 +310,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Map every route against the anonymous, attendee, and organiser roles. Test horizontal escalation (one organiser reaching another organiser's objects) and vertical escalation (an attendee reaching organiser-only functions), including object references supplied in the path, query, body, or headers.",
         acceptance:
           "A table records expected versus actual result for every route and role, including 401, 403, and 404 behaviour, with evidence for each escalation attempt.",
+        links: [LINK.owaspWstg, LINK.burp],
       },
       {
         title: "Findings register (technical report)",
@@ -122,6 +318,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Record each finding with a unique ID, title, CVSS v3.1 vector and score, affected endpoint, prerequisites, step-by-step reproduction, redacted evidence, business impact, and a specific, testable remediation. Order the register by severity.",
         acceptance:
           "An engineer who has never seen the finding can reproduce it and confirm the remediation from the report alone; no finding is rated without a CVSS vector.",
+        links: [LINK.cvss, LINK.owaspWstg],
       },
       {
         title: "Executive summary",
@@ -129,6 +326,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "One page for Client leadership: overall risk posture, the material risks stated in business terms, what already holds, and a prioritised remediation roadmap.",
         acceptance:
           "No unexplained jargon, no overstatement, and every risk is tied to a business consequence rather than a raw technical detail.",
+        links: [LINK.cvss],
       },
       {
         title: "Remediation retest and attestation",
@@ -136,6 +334,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "After the Client ships fixes, retest every finding and issue a dated retest attestation marking each one fixed, partially fixed, or open, and flag any regression or new issue introduced by a fix.",
         acceptance:
           "Every original finding carries a retest status with fresh evidence and a dated attestation line.",
+        links: [LINK.owaspWstg],
       },
     ],
     rules: [
@@ -166,6 +365,36 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
       "This team builds directly on the AI Automation class. Start with a workflow map — trigger, steps, result — and use AI only where a person would otherwise read, sort, write, or decide. Build two things for Gather: a simple assistant that helps an attendee find the right event in plain language and put it on their calendar, and organizer automations that send the right reminder at the right time. You can wire it no-code in n8n, Make, or Zapier against the app's API, or build it inside the app if you code. Use the free tools and free tiers from the class; no paid plan and no credit card.",
     color: "#047857",
     tint: "#e7f8f1",
+    tools: [
+      LINK.n8n,
+      LINK.make,
+      LINK.zapier,
+      LINK.aiStudio,
+      LINK.workersAi,
+      LINK.cron,
+      LINK.webhook,
+      LINK.ical,
+    ],
+    faqs: commonFaqs([
+      {
+        question: "Do I need to code?",
+        answer:
+          "No. You can build the workflow in n8n, Make, or Zapier and call the app's API. If you are comfortable with code, you can build the same workflow inside the Worker. Pick the path you can finish and explain.",
+        links: [LINK.repo, LINK.localSetup],
+      },
+      {
+        question: "How do I test sending without emailing real people?",
+        answer:
+          "Use `/inbox` for the lab mail catcher and webhook.site for a temporary webhook. Send only to addresses and inboxes you control. Never message real attendees from your test workflow.",
+        links: [LINK.inbox, LINK.webhook],
+      },
+      {
+        question: "Which workflow tool should I pick?",
+        answer:
+          "Zapier is the easiest start. Make is a visual canvas for multi-step logic. n8n gives the most control and can be self-hosted. All three can call an HTTP API; use the one you can debug.",
+        links: [LINK.n8n, LINK.make, LINK.zapier],
+      },
+    ]),
     deliverables: [
       {
         title: "Workflow map (start here)",
@@ -173,6 +402,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Before touching a tool, map each automation the way the class showed: the trigger, every step in order, the decision points where AI fits, the apps or API calls involved, and the result. One page per workflow, in plain language. This is the document you will use to build, test, and explain the work.",
         acceptance:
           "A non-technical teammate can read the map and say what starts the workflow, what happens next, and what 'done' looks like without asking a question.",
+        links: [LINK.n8n, LINK.make, LINK.zapier],
       },
       {
         title: "Ask Gather: find an event in plain language",
@@ -180,6 +410,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Build a simple chat or search box where an attendee types a normal sentence — \"free design events next week\", \"workshops with seats left this weekend\", \"something in Yaba on Friday evening\". The workflow turns that into filters (date range, category, location, seats left), calls the app's event API or D1, and returns matching events with a one-line reason. Use a free LLM step (Workers AI, Google AI Studio, or a free chatbot API) or simple keyword parsing. Every result must come from the app; the model never invents an event.",
         acceptance:
           "Ten sample sentences return the expected events; an impossible request gets a useful empty state; the flow never returns attendee names, emails, or an event that is not in the database.",
+        links: [LINK.workersAi, LINK.aiStudio, LINK.gemini, LINK.chatgpt],
       },
       {
         title: "Add to calendar",
@@ -187,6 +418,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Add an \"Add to calendar\" step to the event page and to the assistant's results. Generate a downloadable .ics file and a Google Calendar link. If the assistant returns several events, let the attendee choose and put the chosen ones in one .ics. Handle time zones and escape the event text. No paid calendar API.",
         acceptance:
           "The file opens in Apple Calendar and Google Calendar at the correct local time; adding the same event twice does not create a duplicate entry.",
+        links: [LINK.ical, LINK.googleCalendar],
       },
       {
         title: "Organizer reminder workflow",
@@ -194,6 +426,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Let an organizer choose reminders for an event — for example 7 days, 24 hours, and 1 hour before. Store the schedule. Use a schedule trigger in n8n, Make, or Zapier (or Cloudflare Cron if you build in the app) to find due reminders, send each one to the event's registrants through the existing outbox/lab mail catcher or a free webhook, and record that it was sent.",
         acceptance:
           "Each registrant gets exactly one copy of each reminder; running the workflow twice sends nothing twice; a failed send is retried and visible; the organizer can turn reminders off.",
+        links: [LINK.n8n, LINK.make, LINK.zapier, LINK.cron],
       },
       {
         title: "Registration confirmation and follow-up",
@@ -201,6 +434,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "When someone registers, send one confirmation with the event details and the calendar link. After the event, optionally send a short thank-you or follow-up. This is the class's lead follow-up pattern: a form submission is the trigger, the message is the result. Use the lab outbox or a free webhook; do not add a paid email provider.",
         acceptance:
           "A registration produces one confirmation with the right details; the same email registered twice does not get a second confirmation; the follow-up only runs when the organizer enables it.",
+        links: [LINK.webhook, LINK.inbox],
       },
       {
         title: "Runbook and real-data test",
@@ -208,6 +442,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Write a one-page runbook: how to start the workflow, where the credentials live, what the free-tier limits are, how to retry a failed run, and how to turn it off. Test with real data from the app (your own test accounts), not only a happy-path mock. Include a three-minute demo script for judging.",
         acceptance:
           "A teammate can run and stop the workflow from the runbook alone; the test covers a normal run, an empty result, a duplicate run, and a forced failure with a visible retry.",
+        links: [LINK.n8n, LINK.cron],
       },
     ],
     rules: [
@@ -240,6 +475,37 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
       "This team builds directly on the AI-Native Creation class. Use the free tools you were shown — Gemini and Nano Banana, ChatGPT and GPT Image, Google Flow/Veo, Kling, Suno, CapCut, Google AI Studio — to make the campaign and event materials. You are the director: describe what you want, judge the draft, and keep directing until it is good. You do not need to draw or edit by hand. Keep one character and one visual language across everything, label realistic AI, and use story over spectacle.",
     color: "#a21caf",
     tint: "#fbeaff",
+    tools: [
+      LINK.gemini,
+      LINK.chatgpt,
+      LINK.flow,
+      LINK.kling,
+      LINK.suno,
+      LINK.capcut,
+      LINK.aiStudio,
+      LINK.canva,
+      LINK.mixkit,
+      LINK.youtubeAi,
+    ],
+    faqs: commonFaqs([
+      {
+        question: "Do I need paid tools?",
+        answer:
+          "No. Start with the free tiers from the class: Gemini and Nano Banana, ChatGPT and GPT Image, Google Flow/Veo, Kling, Suno, CapCut, and Google AI Studio. If a free limit runs out, use one of the alternatives or ask the organizer.",
+        links: [LINK.gemini, LINK.chatgpt, LINK.flow, LINK.capcut],
+      },
+      {
+        question: "Where do I put the finished files?",
+        answer:
+          "Use the shared drive folder from the organizer. Keep three things together: the final export, the editable source file, and a credits file listing every third-party image, sound, and music track with its licence.",
+      },
+      {
+        question: "Can I use real people or real businesses?",
+        answer:
+          "A real person's face or voice needs written consent. No celebrities or politicians. A real business needs permission before you use its name, products, or staff. Label realistic AI when you post it.",
+        links: [LINK.youtubeAi],
+      },
+    ]),
     deliverables: [
       {
         title: "Brand kit and one mascot",
@@ -247,6 +513,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Build on Gather's existing indigo identity: logo lockups, colour palette with hex values, type scale, and a short do/don't sheet. Then create one original Gather mascot or host character with a character sheet — front, side, 3/4, back, and two face close-ups on a plain background — using Nano Banana in Gemini or GPT Image in ChatGPT. The same face must appear in every asset.",
         acceptance:
           "A teammate can make a new asset without asking which font, colour, or logo to use; the character sheet and every campaign image show the same character.",
+        links: [LINK.gemini, LINK.chatgpt, LINK.canva],
       },
       {
         title: "Event poster and thumbnail system",
@@ -254,6 +521,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Three templates — square feed, 9:16 story, and A4 print — plus one filled example for Hackathon Opening Night. Use AI images for the hero visual and set the title, date, venue, and QR code in fixed safe zones. Make a YouTube/TikTok thumbnail version too: one face, three words, big contrast.",
         acceptance:
           "All sizes are exported at screen/print resolution with editable source files; the text is readable at thumbnail size and nothing important is cropped.",
+        links: [LINK.gemini, LINK.chatgpt, LINK.canva],
       },
       {
         title: "Launch kit and landing copy",
@@ -261,6 +529,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "A five-post carousel, three story frames, a profile banner, and captions with hashtags. Write three headline options, a subhead, and button microcopy for the landing page. Cover what the hackathon is, the four teams, the schedule, and the call to register. Keep the same character and visual language across the set.",
         acceptance:
           "The set reads as one campaign, fits each platform's crop, includes alt text for every image, and the recommended landing copy fits the existing layout.",
+        links: [LINK.canva, LINK.gemini, LINK.chatgpt],
       },
       {
         title: "30–45 second promo",
@@ -268,6 +537,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Make a phone-first vertical video with the class workflow: script it with a free chatbot, build a character sheet, generate stills in Gemini/Nano Banana, animate the best shots in Google Flow/Veo or Kling, add sound and music, and edit in CapCut. Add captions, a clear end card, and an AI label. Story beats spectacle — do not use stock footage of people high-fiving.",
         acceptance:
           "It is watchable with sound off, the character stays consistent, the end card is legible, and every asset and music track is licensed for use.",
+        links: [LINK.flow, LINK.kling, LINK.capcut, LINK.suno],
       },
       {
         title: "One short skit or product ad",
@@ -275,6 +545,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Use the class's 60-second skit recipe or the real-business ad recipe: pick an idea, write the script, make 8–10 first frames, generate 3–5 takes per shot, add voice and sound, and cut on movement in CapCut. It can promote the hackathon or a real Abuja shop. Keep it short, funny or useful, and honest about what the product does.",
         acceptance:
           "A finished 30–60 second cut exists with a hook in the first three seconds, a clear ending, and no real person's face or voice without written consent.",
+        links: [LINK.flow, LINK.kling, LINK.capcut, LINK.suno],
       },
       {
         title: "On-site and follow-up pack",
@@ -282,6 +553,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
           "Welcome signage, wayfinding, team table signs, a name-badge template, a shot list for the photographer, a consent note for photos, and a thank-you post. Include the AI-label and credit line where it applies.",
         acceptance:
           "Files are print-ready, the shot list is time-boxed, the consent note is plain English, and the credits/licences are listed in one place.",
+        links: [LINK.canva],
       },
     ],
     rules: [
