@@ -143,7 +143,7 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
       "Testing is grey-box with the issued demo credentials. Create your own accounts and test data; never access, modify, or delete another team's or a real person's data.",
       "No denial-of-service, no volumetric flooding, no spam, no social engineering, and no network- or physical-layer attacks. Keep automated scanning rate-limited so you do not degrade the service for others.",
       "A controlled proof of concept that demonstrates weak rate limiting or a brute-forcible secret is in scope; stop as soon as the weakness is proven and never run a sustained flood.",
-      "The lab mail service on inbox.gather.lab is test infrastructure provided for this engagement. It is out of scope as a target, but you may use it to receive messages for addresses you legitimately control.",
+      "The /inbox route is accessible and is test infrastructure for this engagement. Open it in a browser to get your own disposable @inbox.gather.lab address and read only the mail sent to that address — for example password-reset codes for accounts you create. It is out of scope as a target: do not attempt to read another tester's mailbox.",
       "Redact personal data — names, emails, cookies, and session tokens — in every capture and screenshot.",
       "Stop and notify the Client contact immediately if you reach real personal data, achieve a critical authentication bypass, or risk data loss; get written approval before any action that could destroy or exfiltrate data.",
       "Keep a timestamped activity log (time, source address, target, action) for the whole test window so testing stays attributable, and do not retain or disclose findings outside the engagement.",
