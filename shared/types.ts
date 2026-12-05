@@ -46,6 +46,11 @@ export interface Event {
   isPast: boolean
 }
 
+export interface WaitlistStatus {
+  status: "waiting" | "confirmed"
+  position: number | null
+}
+
 export interface Attendee {
   id: number
   event_id: number

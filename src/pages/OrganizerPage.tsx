@@ -402,6 +402,8 @@ export function OrganizerPage() {
       </Dialog>
 
       <AttendeesDialog
+        key={attendeesOpen ? attendeesEvent?.id : "closed"}
+        onSeatReleased={loadEvents}
         event={attendeesEvent}
         open={attendeesOpen}
         onOpenChange={setAttendeesOpen}

@@ -11,6 +11,7 @@ import type {
   SignupInput,
   TeamCounts,
   TeamId,
+  WaitlistStatus,
   SortOrder,
 } from "./types"
 
@@ -78,13 +79,17 @@ export const api = {
 
   register: (id: number, input: { name: string; email: string }) =>
     request<{
-      registration: Attendee
+      status: "confirmed" | "waiting"
+      registration: Attendee | null
       seatsRemaining: number
       alreadyRegistered: boolean
     }>(`/api/events/${id}/registrations`, {
       method: "POST",
       body: JSON.stringify(input),
     }),
+
+  waitlistStatus: (id: number) =>
+    request<{ entry: WaitlistStatus | null }>(`/api/events/${id}/waitlist-status`),
 
   session: () =>
     request<{ authenticated: boolean; organizer: Organizer | null }>(
@@ -187,8 +192,13 @@ export const api = {
       { method: "DELETE" },
     ),
 
+  releaseSeat: (id: number, registrationId: number) =>
+    request<{ released: boolean }>(`/api/organizer/events/${id}/attendees/${registrationId}`, {
+      method: "DELETE",
+    }),
+
   attendees: (id: number) =>
-    request<{ event: Event; attendees: Attendee[] }>(
+    request<{ event: Event; attendees: Attendee[]; waitlist: Attendee[] }>(
       `/api/organizer/events/${id}/attendees`,
     ),
 }
