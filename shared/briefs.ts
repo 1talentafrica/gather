@@ -46,6 +46,7 @@ const LINK = {
     label: "Web Crypto API",
     href: "https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API",
   },
+  zod: { label: "Zod", href: "https://zod.dev/" },
   csvInjection: {
     label: "OWASP CSV injection",
     href: "https://owasp.org/www-community/attacks/CSV_Injection",
@@ -154,6 +155,8 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
       LINK.tailwind,
       LINK.shadcn,
       LINK.ical,
+      LINK.webCrypto,
+      LINK.zod,
       LINK.branches,
     ],
     faqs: commonFaqs([
@@ -186,6 +189,22 @@ export const HACKATHON_BRIEFS: Record<TeamId, HackathonBrief> = {
         acceptance:
           "An event can never be over capacity. Promotion is atomic, first-in-first-out, and visible on the event page.",
         links: [LINK.d1, LINK.d1Migrations],
+      },
+      {
+        title: "Attendee invitation links",
+        detail:
+          "After someone registers, show a \"Share invite\" action that copies a link to the event with a signed referral token tied to their registration. When a friend opens it, the event page shows who invited them; they still register through the normal form. The link must not bypass capacity, duplicate rules, or event visibility. The organizer can see how many registrations arrived through each attendee's link.",
+        acceptance:
+          "A copied link opens the correct event, names the inviter, and records the referral on successful registration. A tampered or expired token grants nothing, and a referral link never exposes a private event.",
+        links: [LINK.webCrypto, LINK.d1, LINK.hono],
+      },
+      {
+        title: "Private events and guest-list admission",
+        detail:
+          "Let an organizer mark an event as private and paste or import a guest list of emails. Private events never appear in the public list or search. The organizer gets one high-entropy invite link per private event to share manually — the app does not send email yet. When an invitee opens the link, they enter their email; the server checks it against the guest list before showing the registration form. A match admits them and records the registration; a miss gets a clear, non-enumerating message. The organizer sees invited, admitted, and remaining guests.",
+        acceptance:
+          "A private event is invisible to the public and to search. The invite link never exposes the guest list. A listed email can register once; an unlisted email cannot. The organizer can add and remove guests and sees who has been admitted.",
+        links: [LINK.d1, LINK.d1Migrations, LINK.zod, LINK.webCrypto],
       },
       {
         title: "Self-service cancellation",
